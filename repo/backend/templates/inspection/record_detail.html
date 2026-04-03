@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% block title %}Inspection Record{% endblock %}
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900">Inspection Record</h1>
+        <p class="text-gray-500 mt-1">Room {{ record.room.number }} — {{ record.template_version.template.name }}</p>
+    </div>
+    <div class="flex items-center gap-4">
+        <span class="badge {% if record.passed %}badge-success{% else %}badge-danger{% endif %}">
+            {% if record.passed %}PASSED{% else %}FAILED{% endif %}
+        </span>
+        <span class="text-2xl font-bold {% if record.passed %}text-green-600{% else %}text-red-600{% endif %}">
+            {{ '%.1f'|format(record.total_score) }}
+        </span>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+    <div class="bg-white p-4 rounded-xl border border-gray-200">
+        <div class="text-sm text-gray-500">Inspector</div>
+        <div class="font-medium">{{ record.inspector.display_name }}</div>
+    </div>
+    <div class="bg-white p-4 rounded-xl border border-gray-200">
+        <div class="text-sm text-gray-500">Started</div>
+        <div class="font-medium">{{ record.started_at.strftime('%Y-%m-%d %H:%M') }}</div>
+    </div>
+    <div class="bg-white p-4 rounded-xl border border-gray-200">
+        <div class="text-sm text-gray-500">Finalized</div>
+        <div class="font-medium">{{ record.finalized_at.strftime('%Y-%m-%d %H:%M') if record.finalized_at else 'In Progress' }}</div>
+    </div>
+</div>
+
+{% if record.is_reinspection and record.original_record %}
+<div class="mb-6 px-4 py-3 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-800">
+    This is a reinspection of
+    <a href="{{ url_for('inspection.record_detail', record_id=record.original_record_id) }}"
+       class="underline font-medium">original record</a>.
+</div>
+{% endif %}
+
+<div class="bg-white rounded-xl border border-gray-200 shadow-sm">
+    <div class="px-6 py-4 border-b border-gray-100">
+        <h2 class="text-lg font-semibold text-gray-900">Item Scores</h2>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Item</th>
+                <th>Weight</th>
+                <th>Score</th>
+                <th>Weighted</th>
+                <th>Notes</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for result in item_results %}
+            <tr class="{% if result.score < 1.0 %}bg-red-50{% endif %}">
+                <td class="font-medium">{{ result.template_item.name }}</td>
+                <td>{{ result.template_item.weight }}</td>
+                <td>
+                    <span class="badge {% if result.score == 1.0 %}badge-success{% elif result.score == 0.5 %}badge-warning{% else %}badge-danger{% endif %}">
+                        {{ result.score }}
+                    </span>
+                </td>
+                <td>{{ '%.1f'|format(result.template_item.weight * result.score) }}</td>
+                <td class="text-gray-500">{{ result.notes or '—' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% if not record.passed and record.status == 'finalized' and has_permission('inspection.record.create') %}
+<div class="mt-6">
+    <form hx-post="{{ url_for('inspection.reinspect', record_id=record.id) }}"
+          hx-target="#main-content" hx-swap="innerHTML">
+        <button type="submit" class="px-6 py-2.5 bg-orange-600 text-white rounded-lg font-medium hover:bg-orange-700 transition">
+            Start Re-inspection
+        </button>
+    </form>
+</div>
+{% endif %}
+
+{% if record.remediation_tasks %}
+<div class="mt-6 bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+    <h2 class="text-lg font-semibold text-gray-900 mb-4">Remediation Tasks</h2>
+    {% for task in record.remediation_tasks %}
+    <div class="flex items-center justify-between p-3 {% if task.is_overdue %}bg-red-50 border-red-200{% else %}bg-gray-50 border-gray-200{% endif %} border rounded-lg mb-2">
+        <div>
+            <span class="badge {% if task.status == 'completed' %}badge-success{% elif task.is_overdue %}badge-danger{% else %}badge-warning{% endif %}">
+                {{ task.status }}{% if task.is_overdue %} (OVERDUE){% endif %}
+            </span>
+            <span class="ml-2 text-sm text-gray-600">Due: {{ task.due_at.strftime('%Y-%m-%d %H:%M') }}</span>
+        </div>
+        <a href="{{ url_for('remediation.detail', task_id=task.id) }}" class="text-sm text-indigo-600 hover:text-indigo-800">View</a>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

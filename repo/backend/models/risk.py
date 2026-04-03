@@ -1,0 +1,76 @@
+"""Risk models: RiskEvent, Case, CaseHistory, EvidenceAttachment."""
+from backend.extensions import db
+from backend.models.base import TenantModel, generate_uuid, utcnow
+
+
+CASE_STATUSES = ['new', 'under_review', 'action_required', 'closed']
+VALID_TRANSITIONS = {
+    'new': ['under_review'],
+    'under_review': ['action_required', 'closed'],
+    'action_required': ['closed'],
+    'closed': [],
+}
+
+
+class RiskEvent(TenantModel):
+    __tablename__ = 'risk_event'
+
+    title = db.Column(db.String(300), nullable=False)
+    description = db.Column(db.Text, nullable=True)
+    severity = db.Column(db.String(20), nullable=False)  # low, medium, high, critical
+    location = db.Column(db.String(200), nullable=True)
+    reported_by = db.Column(db.String(36), db.ForeignKey('user.id'), nullable=False)
+    reported_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+
+    reporter = db.relationship('User', backref='reported_events')
+    cases = db.relationship('Case', backref='risk_event', lazy='dynamic')
+
+
+class Case(TenantModel):
+    __tablename__ = 'case'
+
+    risk_event_id = db.Column(db.String(36), db.ForeignKey('risk_event.id'), nullable=False)
+    case_number = db.Column(db.String(50), unique=True, nullable=False)
+    status = db.Column(db.String(20), default='new', nullable=False)
+    assigned_to = db.Column(db.String(36), db.ForeignKey('user.id'), nullable=True)
+    summary = db.Column(db.Text, nullable=True)
+    resolution = db.Column(db.Text, nullable=True)
+    closed_at = db.Column(db.DateTime, nullable=True)
+
+    assignee = db.relationship('User', backref='assigned_cases', foreign_keys=[assigned_to])
+    history = db.relationship('CaseHistory', backref='case', lazy='dynamic',
+                              order_by='CaseHistory.created_at')
+    evidence = db.relationship('EvidenceAttachment', backref='case', lazy='dynamic')
+
+    def can_transition_to(self, new_status):
+        return new_status in VALID_TRANSITIONS.get(self.status, [])
+
+
+class CaseHistory(TenantModel):
+    """IMMUTABLE audit trail — records are never updated or deleted."""
+    __tablename__ = 'case_history'
+
+    case_id = db.Column(db.String(36), db.ForeignKey('case.id'), nullable=False)
+    action = db.Column(db.String(50), nullable=False)
+    old_status = db.Column(db.String(20), nullable=True)
+    new_status = db.Column(db.String(20), nullable=True)
+    comment = db.Column(db.Text, nullable=True)
+    performed_by = db.Column(db.String(36), db.ForeignKey('user.id'), nullable=False)
+
+    performer = db.relationship('User')
+
+
+class EvidenceAttachment(TenantModel):
+    """Metadata only — file stored on local filesystem. Never deleted, only soft-archived."""
+    __tablename__ = 'evidence_attachment'
+
+    case_id = db.Column(db.String(36), db.ForeignKey('case.id'), nullable=False)
+    file_name = db.Column(db.String(500), nullable=False)
+    file_path = db.Column(db.String(500), nullable=False)
+    file_size = db.Column(db.Integer, nullable=True)
+    content_type = db.Column(db.String(100), nullable=True)
+    sha256_hash = db.Column(db.String(64), nullable=True)
+    uploaded_by = db.Column(db.String(36), db.ForeignKey('user.id'), nullable=False)
+    is_archived = db.Column(db.Boolean, default=False, nullable=False)
+
+    uploader = db.relationship('User')

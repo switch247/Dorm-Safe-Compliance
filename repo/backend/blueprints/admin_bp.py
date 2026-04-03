@@ -1,0 +1,480 @@
+"""Admin blueprint: user management, roles, permissions, sessions, audit log."""
+from flask import (
+    Blueprint, request, render_template, redirect, url_for, flash, g,
+)
+
+from backend.extensions import db
+from backend.middleware.auth_middleware import login_required
+from backend.middleware.rbac_middleware import requires_permission
+from backend.middleware.tenant_middleware import tenant_query
+from backend.models.tenancy import User, UserRole, UserSession
+from backend.models.system import (
+    Role, Permission, RolePermission, AuditLog,
+)
+from backend.models.base import utcnow, generate_uuid
+from backend.services.auth_service import hash_password, admin_reset_password
+from backend.services.session_service import get_user_sessions, revoke_session
+from backend.services.permission_service import simulate_permission
+from backend.services.audit_service import log_action, get_audit_log
+from backend.utils.htmx import (
+    is_htmx_request, htmx_redirect, validation_error_response,
+)
+from backend.logging import get_logger
+
+logger = get_logger('admin_bp')
+admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
+
+
+# ---------------------------------------------------------------------------
+# Users
+# ---------------------------------------------------------------------------
+
+@admin_bp.route('/users')
+@login_required
+@requires_permission('admin.users.view')
+def users_list():
+    page = request.args.get('page', 1, type=int)
+    search = request.args.get('search', None)
+    logger.info(f'[admin][users_list] page={page} search={search}')
+
+    query = tenant_query(User).order_by(User.display_name)
+    if search:
+        query = query.filter(
+            db.or_(
+                User.username.ilike(f'%{search}%'),
+                User.display_name.ilike(f'%{search}%'),
+                User.email.ilike(f'%{search}%'),
+            )
+        )
+
+    pagination = query.paginate(page=page, per_page=25, error_out=False)
+    logger.info(f'[admin][render] users.html — count={len(pagination.items)} total={pagination.total}')
+    return render_template(
+        'admin/users.html',
+        users=pagination.items,
+        pagination=pagination,
+        search=search,
+    )
+
+
+@admin_bp.route('/users/create', methods=['GET', 'POST'])
+@login_required
+def user_create():
+    if request.method == 'GET':
+        roles = tenant_query(Role).order_by(Role.name).all()
+        logger.info(f'[admin][user_create] mode=GET roles_available={len(roles)}')
+        return render_template('admin/user_form.html', roles=roles, user=None)
+
+    username = request.form.get('username', '').strip()
+    display_name = request.form.get('display_name', '').strip()
+    email = request.form.get('email', '').strip()
+    password = request.form.get('password', '').strip()
+    role_ids = request.form.getlist('role_ids')
+    logger.info(f'[admin][user_create] mode=POST username={username} roles={len(role_ids)}')
+
+    errors = []
+    if not username:
+        errors.append('Username is required.')
+    if not display_name:
+        errors.append('Display name is required.')
+    if not password or len(password) < 8:
+        errors.append('Password must be at least 8 characters.')
+
+    # Check uniqueness
+    if username and User.query.filter_by(username=username, is_deleted=False).first():
+        errors.append('Username already exists.')
+
+    if errors:
+        return validation_error_response(errors)
+
+    user = User(
+        tenant_id=g.tenant_id,
+        username=username,
+        display_name=display_name,
+        email=email or None,
+        password_hash=hash_password(password),
+        force_password_change=True,
+    )
+    db.session.add(user)
+    db.session.flush()
+
+    # Assign roles
+    for role_id in role_ids:
+        role = tenant_query(Role).filter_by(id=role_id).first()
+        if role:
+            ur = UserRole(user_id=user.id, role_id=role.id)
+            db.session.add(ur)
+
+    log_action(
+        g.tenant_id, g.current_user.id, 'admin.user_created',
+        'user', user.id, f'Created user: {username}',
+    )
+    db.session.commit()
+
+    logger.info(f'[admin][user_create] created user_id={user.id} username={username}')
+    flash(f'User "{username}" created.', 'success')
+    if is_htmx_request():
+        return htmx_redirect(url_for('admin.user_detail', user_id=user.id))
+    return redirect(url_for('admin.user_detail', user_id=user.id))
+
+
+@admin_bp.route('/users/<user_id>')
+@login_required
+def user_detail(user_id):
+    logger.info(f'[admin][user_detail] user_id={user_id}')
+    user = tenant_query(User).filter_by(id=user_id).first()
+    if not user:
+        logger.warning(f'[admin][user_detail] user not found: {user_id}')
+        flash('User not found.', 'error')
+        return redirect(url_for('admin.users_list'))
+
+    sessions = get_user_sessions(user_id)
+    logger.info(f'[admin][render] user_detail.html — user_id={user_id} sessions={len(sessions)}')
+    return render_template('admin/user_detail.html', user=user, sessions=sessions)
+
+
+@admin_bp.route('/users/<user_id>/update', methods=['POST'])
+@login_required
+def user_update(user_id):
+    logger.info(f'[admin][user_update] user_id={user_id}')
+    user = tenant_query(User).filter_by(id=user_id).first()
+    if not user:
+        logger.warning(f'[admin][user_update] user not found: {user_id}')
+        return validation_error_response(['User not found.'])
+
+    display_name = request.form.get('display_name', '').strip()
+    email = request.form.get('email', '').strip()
+    is_active = request.form.get('is_active') == 'on'
+    role_ids = request.form.getlist('role_ids')
+
+    if display_name:
+        user.display_name = display_name
+    user.email = email or None
+    user.is_active = is_active
+    user.updated_at = utcnow()
+
+    # Sync roles
+    UserRole.query.filter_by(user_id=user.id).delete()
+    for role_id in role_ids:
+        role = tenant_query(Role).filter_by(id=role_id).first()
+        if role:
+            ur = UserRole(user_id=user.id, role_id=role.id)
+            db.session.add(ur)
+
+    log_action(
+        g.tenant_id, g.current_user.id, 'admin.user_updated',
+        'user', user.id, f'Updated user: {user.username}',
+    )
+    db.session.commit()
+
+    logger.info(f'[admin][user_update] user_id={user_id} updated successfully')
+    flash('User updated.', 'success')
+    if is_htmx_request():
+        return htmx_redirect(url_for('admin.user_detail', user_id=user.id))
+    return redirect(url_for('admin.user_detail', user_id=user.id))
+
+
+@admin_bp.route('/users/<user_id>/reset-password', methods=['POST'])
+@login_required
+def user_reset_password(user_id):
+    logger.info(f'[admin][reset_password] user_id={user_id}')
+    user = tenant_query(User).filter_by(id=user_id).first()
+    if not user:
+        logger.warning(f'[admin][reset_password] user not found: {user_id}')
+        return validation_error_response(['User not found.'])
+
+    new_password = request.form.get('new_password', '').strip()
+    if not new_password or len(new_password) < 8:
+        return validation_error_response(['Password must be at least 8 characters.'])
+
+    success, errors = admin_reset_password(g.current_user, user, new_password)
+    if not success:
+        logger.error(f'[admin][reset_password] failed for user_id={user_id}')
+        return validation_error_response(errors)
+
+    logger.info(f'[admin][reset_password] success for user_id={user_id} username={user.username}')
+    flash(f'Password reset for {user.username}. They will be required to change it on next login.', 'success')
+    if is_htmx_request():
+        return htmx_redirect(url_for('admin.user_detail', user_id=user.id))
+    return redirect(url_for('admin.user_detail', user_id=user.id))
+
+
+@admin_bp.route('/users/<user_id>/unlock', methods=['POST'])
+@login_required
+def user_unlock(user_id):
+    logger.info(f'[admin][unlock] user_id={user_id}')
+    user = tenant_query(User).filter_by(id=user_id).first()
+    if not user:
+        logger.warning(f'[admin][unlock] user not found: {user_id}')
+        return validation_error_response(['User not found.'])
+
+    user.is_locked = False
+    user.failed_attempts = 0
+    user.locked_until = None
+    user.updated_at = utcnow()
+
+    log_action(
+        g.tenant_id, g.current_user.id, 'admin.user_unlocked',
+        'user', user.id, f'Unlocked account: {user.username}',
+    )
+    db.session.commit()
+
+    logger.info(f'[admin][unlock] unlocked user_id={user_id} username={user.username}')
+    flash(f'Account for {user.username} has been unlocked.', 'success')
+    if is_htmx_request():
+        return htmx_redirect(url_for('admin.user_detail', user_id=user.id))
+    return redirect(url_for('admin.user_detail', user_id=user.id))
+
+
+# ---------------------------------------------------------------------------
+# Sessions
+# ---------------------------------------------------------------------------
+
+@admin_bp.route('/users/<user_id>/sessions')
+@login_required
+def user_sessions(user_id):
+    logger.info(f'[admin][user_sessions] user_id={user_id}')
+    user = tenant_query(User).filter_by(id=user_id).first()
+    if not user:
+        logger.warning(f'[admin][user_sessions] user not found: {user_id}')
+        flash('User not found.', 'error')
+        return redirect(url_for('admin.users_list'))
+
+    sessions = get_user_sessions(user_id)
+    logger.info(f'[admin][render] sessions.html — user_id={user_id} sessions={len(sessions)}')
+    return render_template('admin/sessions.html', user=user, sessions=sessions)
+
+
+@admin_bp.route('/sessions/<session_id>/revoke', methods=['POST'])
+@login_required
+def session_revoke(session_id):
+    logger.info(f'[admin][session_revoke] session_id={session_id}')
+    session = UserSession.query.filter_by(id=session_id, is_active=True).first()
+    if not session:
+        return validation_error_response(['Session not found or already revoked.'])
+
+    # Verify the session belongs to a user in our tenant
+    user = tenant_query(User).filter_by(id=session.user_id).first()
+    if not user:
+        return validation_error_response(['Session does not belong to a tenant user.'])
+
+    revoke_session(session_id, session.user_id)
+
+    log_action(
+        g.tenant_id, g.current_user.id, 'admin.session_revoked',
+        'user_session', session_id,
+        f'Revoked session for user: {user.username}',
+    )
+
+    logger.info(f'[admin][session_revoke] revoked session_id={session_id} for user={user.username}')
+    flash('Session revoked.', 'success')
+    if is_htmx_request():
+        return htmx_redirect(url_for('admin.user_sessions', user_id=user.id))
+    return redirect(url_for('admin.user_sessions', user_id=user.id))
+
+
+# ---------------------------------------------------------------------------
+# Roles
+# ---------------------------------------------------------------------------
+
+@admin_bp.route('/roles')
+@login_required
+def roles_list():
+    logger.info('[admin][roles_list] loading roles')
+    roles = tenant_query(Role).order_by(Role.name).all()
+    logger.info(f'[admin][render] roles.html — roles={len(roles)}')
+    return render_template('admin/roles.html', roles=roles)
+
+
+@admin_bp.route('/roles/create', methods=['GET', 'POST'])
+@login_required
+def role_create():
+    if request.method == 'GET':
+        permissions = Permission.query.filter_by(is_deleted=False).order_by(
+            Permission.category, Permission.codename
+        ).all()
+        logger.info(f'[admin][role_create] mode=GET permissions_available={len(permissions)}')
+        return render_template('admin/role_form.html', role=None, permissions=permissions)
+
+    name = request.form.get('name', '').strip()
+    description = request.form.get('description', '').strip()
+    permission_ids = request.form.getlist('permission_ids')
+    logger.info(f'[admin][role_create] mode=POST name={name} permissions={len(permission_ids)}')
+
+    errors = []
+    if not name:
+        errors.append('Role name is required.')
+    if tenant_query(Role).filter_by(name=name).first():
+        errors.append(f'Role "{name}" already exists.')
+    if errors:
+        return validation_error_response(errors)
+
+    role = Role(
+        tenant_id=g.tenant_id,
+        name=name,
+        description=description or None,
+    )
+    db.session.add(role)
+    db.session.flush()
+
+    for pid in permission_ids:
+        rp = RolePermission(role_id=role.id, permission_id=pid)
+        db.session.add(rp)
+
+    log_action(
+        g.tenant_id, g.current_user.id, 'admin.role_created',
+        'role', role.id, f'Created role: {name}',
+    )
+    db.session.commit()
+
+    logger.info(f'[admin][role_create] created role_id={role.id} name={name}')
+    flash(f'Role "{name}" created.', 'success')
+    if is_htmx_request():
+        return htmx_redirect(url_for('admin.role_detail', role_id=role.id))
+    return redirect(url_for('admin.role_detail', role_id=role.id))
+
+
+@admin_bp.route('/roles/<role_id>')
+@login_required
+def role_detail(role_id):
+    logger.info(f'[admin][role_detail] role_id={role_id}')
+    role = tenant_query(Role).filter_by(id=role_id).first()
+    if not role:
+        logger.warning(f'[admin][role_detail] role not found: {role_id}')
+        flash('Role not found.', 'error')
+        return redirect(url_for('admin.roles_list'))
+
+    all_permissions = Permission.query.filter_by(is_deleted=False).order_by(
+        Permission.category, Permission.codename
+    ).all()
+    assigned_ids = {p.id for p in role.permissions}
+
+    logger.info(f'[admin][render] role_detail.html — role_id={role_id} permissions={len(all_permissions)} assigned={len(assigned_ids)}')
+    return render_template(
+        'admin/role_detail.html',
+        role=role,
+        all_permissions=all_permissions,
+        assigned_ids=assigned_ids,
+    )
+
+
+@admin_bp.route('/roles/<role_id>/permissions', methods=['POST'])
+@login_required
+def role_permissions_update(role_id):
+    logger.info(f'[admin][role_permissions_update] role_id={role_id}')
+    role = tenant_query(Role).filter_by(id=role_id).first()
+    if not role:
+        logger.warning(f'[admin][role_permissions_update] role not found: {role_id}')
+        return validation_error_response(['Role not found.'])
+
+    if role.is_system:
+        return validation_error_response(['Cannot modify system roles.'])
+
+    permission_ids = request.form.getlist('permission_ids')
+
+    # Replace all role permissions
+    RolePermission.query.filter_by(role_id=role.id).delete()
+    for pid in permission_ids:
+        rp = RolePermission(role_id=role.id, permission_id=pid)
+        db.session.add(rp)
+
+    log_action(
+        g.tenant_id, g.current_user.id, 'admin.role_permissions_updated',
+        'role', role.id,
+        f'Updated permissions for role: {role.name} ({len(permission_ids)} permissions)',
+    )
+    db.session.commit()
+
+    logger.info(f'[admin][role_permissions_update] role_id={role_id} permissions={len(permission_ids)} updated')
+    flash('Role permissions updated.', 'success')
+    if is_htmx_request():
+        return htmx_redirect(url_for('admin.role_detail', role_id=role.id))
+    return redirect(url_for('admin.role_detail', role_id=role.id))
+
+
+# ---------------------------------------------------------------------------
+# Permission Simulation
+# ---------------------------------------------------------------------------
+
+@admin_bp.route('/permissions/simulate', methods=['GET'])
+@login_required
+@requires_permission('admin.permissions.simulate')
+def permission_simulate_form():
+    logger.info('[admin][permission_simulate] loading simulation form')
+    users = tenant_query(User).filter_by(is_active=True).order_by(User.display_name).all()
+    permissions = Permission.query.filter_by(is_deleted=False).order_by(
+        Permission.codename
+    ).all()
+    logger.info(f'[admin][render] permission_simulation.html — users={len(users)} permissions={len(permissions)}')
+    return render_template(
+        'admin/permission_simulation.html',
+        users=users,
+        permissions=permissions,
+    )
+
+
+@admin_bp.route('/permissions/simulate', methods=['POST'])
+@login_required
+def permission_simulate_run():
+    logger.info('[admin][permission_simulate_run] running simulation')
+    user_id = request.form.get('user_id', '').strip()
+    codename = request.form.get('codename', '').strip()
+
+    # Gather resource attributes from form
+    resource_attrs = {}
+    attr_keys = request.form.getlist('attr_key')
+    attr_values = request.form.getlist('attr_value')
+    for k, v in zip(attr_keys, attr_values):
+        if k.strip() and v.strip():
+            resource_attrs[k.strip()] = v.strip()
+
+    if not user_id or not codename:
+        return validation_error_response(['User and permission codename are required.'])
+
+    logger.info(f'[admin][permission_simulate_run] user_id={user_id} codename={codename} attrs={len(resource_attrs)}')
+
+    result = simulate_permission(
+        user_id=user_id,
+        codename=codename,
+        resource_attrs=resource_attrs or None,
+    )
+
+    logger.info(f'[admin][render] _simulation_result.html — codename={codename} result={result}')
+    return render_template(
+        'admin/_simulation_result.html',
+        result=result,
+        codename=codename,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Audit Log
+# ---------------------------------------------------------------------------
+
+@admin_bp.route('/audit')
+@login_required
+def audit_log():
+    page = request.args.get('page', 1, type=int)
+    resource_type = request.args.get('resource_type', None)
+    user_id_filter = request.args.get('user_id', None)
+    per_page = 50
+    logger.info(f'[admin][audit_log] page={page} resource_type={resource_type} user_id={user_id_filter}')
+
+    query = tenant_query(AuditLog).order_by(AuditLog.created_at.desc())
+    if resource_type:
+        query = query.filter(AuditLog.resource_type == resource_type)
+    if user_id_filter:
+        query = query.filter(AuditLog.user_id == user_id_filter)
+
+    pagination = query.paginate(page=page, per_page=per_page, error_out=False)
+
+    users = tenant_query(User).order_by(User.display_name).all()
+    logger.info(f'[admin][render] audit_log.html — count={len(pagination.items)} total={pagination.total}')
+    return render_template(
+        'admin/audit_log.html',
+        entries=pagination.items,
+        pagination=pagination,
+        users=users,
+        resource_type=resource_type,
+        user_id_filter=user_id_filter,
+    )

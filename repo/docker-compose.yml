@@ -1,0 +1,31 @@
+version: '3.8'
+
+services:
+  dormsafe:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5000:5000"
+    volumes:
+      - dormsafe-data:/data
+    environment:
+      - FLASK_ENV=production
+      - SECRET_KEY=change-this-to-a-random-64-char-string-before-production
+      - DATABASE_PATH=/data/dormsafe.db
+      - ENCRYPTION_KEY_PATH=/data/keys/app.key
+      - ATTACHMENT_PATH=/data/attachments
+      - BACKUP_PATH=/data/backups
+      - BCRYPT_ROUNDS=12
+      - SESSION_IDLE_TIMEOUT=1800
+      - SESSION_ABSOLUTE_TIMEOUT=43200
+      - LOCKOUT_ATTEMPTS=5
+      - LOCKOUT_DURATION=900
+      - DEFAULT_PASS_THRESHOLD=85
+      - DEFAULT_REMEDIATION_HOURS=72
+      - ENABLE_TLS=false
+      - LOG_LEVEL=INFO
+    restart: unless-stopped
+
+volumes:
+  dormsafe-data:

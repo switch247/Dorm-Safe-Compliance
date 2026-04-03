@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% block title %}Inspection Cycles{% endblock %}
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900">Inspection Cycles</h1>
+        <p class="text-gray-500 mt-1">Scheduled inspection periods and their associated templates.</p>
+    </div>
+    {% if has_permission('inspection.cycle.create') %}
+    <a href="{{ url_for('inspection.cycle_create') }}"
+       class="inline-flex items-center px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors shadow-sm">
+        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+        </svg>
+        New Cycle
+    </a>
+    {% endif %}
+</div>
+
+<div id="cycles-table">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+                <tr>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Cycle Name</th>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Template / Version</th>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Frequency</th>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Start Date</th>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">End Date</th>
+                    <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
+                    <th class="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Records</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+                {% for cycle in cycles %}
+                <tr class="hover:bg-gray-50 transition-colors">
+                    <td class="px-6 py-4">
+                        <span class="text-sm font-medium text-gray-900">{{ cycle.name }}</span>
+                    </td>
+                    <td class="px-6 py-4">
+                        {% if cycle.template_version and cycle.template_version.template %}
+                        <span class="text-sm text-gray-700">{{ cycle.template_version.template.name }}</span>
+                        <span class="text-xs text-gray-400 ml-1">v{{ cycle.template_version.version_number }}</span>
+                        {% else %}
+                        <span class="text-sm text-gray-400">--</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium
+                            {% if cycle.frequency == 'weekly' %}bg-blue-100 text-blue-800
+                            {% elif cycle.frequency == 'monthly' %}bg-purple-100 text-purple-800
+                            {% else %}bg-gray-100 text-gray-800{% endif %}">
+                            {{ cycle.frequency|capitalize }}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 text-sm text-gray-700">
+                        {{ cycle.start_date.strftime('%Y-%m-%d') }}
+                    </td>
+                    <td class="px-6 py-4 text-sm text-gray-700">
+                        {{ cycle.end_date.strftime('%Y-%m-%d') if cycle.end_date else 'Ongoing' }}
+                    </td>
+                    <td class="px-6 py-4">
+                        {% if cycle.is_active %}
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">Active</span>
+                        {% else %}
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600">Inactive</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-6 py-4 text-right text-sm text-gray-700">
+                        <a href="{{ url_for('inspection.records_list', cycle_id=cycle.id) }}"
+                           class="text-indigo-600 hover:text-indigo-800 font-medium">
+                            {{ cycle.records.count() }}
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="px-6 py-12 text-center text-gray-400">
+                        <svg class="mx-auto h-12 w-12 text-gray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                                  d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                        </svg>
+                        <p class="text-sm">No inspection cycles found.</p>
+                        {% if has_permission('inspection.cycle.create') %}
+                        <a href="{{ url_for('inspection.cycle_create') }}"
+                           class="text-sm text-indigo-600 hover:text-indigo-800 mt-1 inline-block">Create your first cycle</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if pagination %}
+    <div class="mt-4 flex justify-center">
+        {% include 'components/_pagination.html' with context %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <h1 class="text-2xl font-bold text-gray-900">Reports & Analytics</h1>
+    <div class="flex gap-2">
+        {% if has_permission('report.export') %}
+        <a href="{{ url_for('report.export_csv') }}" class="px-4 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 transition">Export CSV</a>
+        <a href="{{ url_for('report.export_pdf') }}" class="px-4 py-2 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700 transition">Export PDF</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+    <div class="bg-white p-5 rounded-xl border border-gray-200">
+        <div class="text-sm text-gray-500">Total Inspections</div>
+        <div class="text-3xl font-bold text-gray-900 mt-1">{{ stats.total_inspections|default(0) }}</div>
+    </div>
+    <div class="bg-white p-5 rounded-xl border border-gray-200">
+        <div class="text-sm text-gray-500">Average Score</div>
+        <div class="text-3xl font-bold text-gray-900 mt-1">{{ '%.1f'|format(stats.avg_score|default(0)) }}</div>
+    </div>
+    <div class="bg-white p-5 rounded-xl border border-gray-200">
+        <div class="text-sm text-gray-500">Pass Rate</div>
+        <div class="text-3xl font-bold {% if (stats.pass_rate|default(0)) >= 80 %}text-green-600{% else %}text-red-600{% endif %} mt-1">{{ '%.0f'|format(stats.pass_rate|default(0)) }}%</div>
+    </div>
+    <div class="bg-white p-5 rounded-xl border border-gray-200">
+        <div class="text-sm text-gray-500">Open Cases</div>
+        <div class="text-3xl font-bold text-gray-900 mt-1">{{ stats.open_cases|default(0) }}</div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+        <h2 class="font-semibold text-gray-900 mb-4">Building Trends (4-Week Moving Avg)</h2>
+        <div id="building-trends" hx-get="{{ url_for('report.building_trends') }}" hx-trigger="load" hx-swap="innerHTML">
+            <div class="text-center text-gray-400 py-8">Loading...</div>
+        </div>
+    </div>
+    <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+        <h2 class="font-semibold text-gray-900 mb-4">Top Recurring Deficiencies</h2>
+        <div id="deficiency-chart" hx-get="{{ url_for('report.deficiencies') }}" hx-trigger="load" hx-swap="innerHTML">
+            <div class="text-center text-gray-400 py-8">Loading...</div>
+        </div>
+    </div>
+</div>
+{% endblock %}

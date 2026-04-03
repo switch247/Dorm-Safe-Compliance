@@ -1,0 +1,66 @@
+<div class="bg-white rounded-xl border border-gray-200 shadow-sm">
+    <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+        <div>
+            <h2 class="text-lg font-semibold text-gray-900">Import Preview</h2>
+            <p class="text-sm text-gray-500">{{ rows|length }} rows found{% if errors %}, {{ errors|length }} errors{% endif %}</p>
+        </div>
+        {% if not errors %}
+        <form hx-post="{{ url_for('import_data.commit', job_id=job_id) }}"
+              hx-target="#preview-area" hx-swap="innerHTML"
+              hx-confirm="Import {{ rows|length }} rows? This cannot be undone.">
+            <button type="submit" class="px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 transition">
+                Commit Import
+            </button>
+        </form>
+        {% endif %}
+    </div>
+
+    {% if errors %}
+    <div class="px-6 py-3 bg-red-50 border-b border-red-100">
+        <h3 class="text-sm font-semibold text-red-800 mb-2">Errors Found — Fix before importing:</h3>
+        <ul class="space-y-1">
+            {% for error in errors %}
+            <li class="text-sm text-red-700">
+                <span class="font-mono bg-red-100 px-1 rounded">Row {{ error.row }}</span>
+                {% if error.field %}<strong>{{ error.field }}:</strong>{% endif %}
+                {{ error.message }}
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <div class="overflow-x-auto">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th class="w-12">#</th>
+                    {% for header in headers %}
+                    <th>{{ header }}</th>
+                    {% endfor %}
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                {% set row_errors = error_rows.get(loop.index + 1, []) if error_rows is defined else [] %}
+                <tr class="{% if row_errors %}bg-red-50{% endif %}">
+                    <td class="text-gray-400">{{ loop.index + 1 }}</td>
+                    {% for header in headers %}
+                    <td class="{% if row_errors and header in row_errors %}text-red-600 font-medium{% endif %}">
+                        {{ row.get(header, '') }}
+                    </td>
+                    {% endfor %}
+                    <td>
+                        {% if row_errors %}
+                        <span class="badge badge-danger">Error</span>
+                        {% else %}
+                        <span class="badge badge-success">OK</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>

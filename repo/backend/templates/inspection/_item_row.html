@@ -1,0 +1,39 @@
+<!-- HTMX partial: single item row -->
+<tr class="hover:bg-gray-50 transition-colors group" id="item-row-{{ item.id }}">
+    <td class="px-4 py-3 text-sm text-gray-400">
+        <span class="cursor-grab text-gray-300 group-hover:text-gray-500">
+            <svg class="w-4 h-4 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16"/>
+            </svg>
+        </span>
+        {{ loop.index }}
+    </td>
+    <td class="px-4 py-3">
+        <div class="text-sm font-medium text-gray-900">{{ item.name }}</div>
+        {% if item.description %}
+        <div class="text-xs text-gray-400 mt-0.5">{{ item.description }}</div>
+        {% endif %}
+    </td>
+    <td class="px-4 py-3">
+        <span class="inline-flex items-center justify-center w-10 h-6 rounded bg-indigo-50 text-xs font-bold text-indigo-700">
+            {{ item.weight }}
+        </span>
+    </td>
+    <td class="px-4 py-3 text-xs text-gray-500 max-w-xs truncate">
+        {{ item.scoring_criteria or '--' }}
+    </td>
+    {% if version.status == 'draft' %}
+    <td class="px-4 py-3 text-right">
+        <button type="button"
+                hx-delete="{{ url_for('inspection.item_delete', item_id=item.id) }}"
+                hx-target="#items-panel-{{ version.id }}"
+                hx-swap="innerHTML"
+                hx-confirm="Remove this item?"
+                class="text-red-400 hover:text-red-600 transition-colors opacity-0 group-hover:opacity-100">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+            </svg>
+        </button>
+    </td>
+    {% endif %}
+</tr>

@@ -1,0 +1,24 @@
+<div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+    {% if success %}
+    <div class="text-center">
+        <div class="text-5xl mb-4 text-green-500">&#10003;</div>
+        <h2 class="text-xl font-bold text-gray-900 mb-2">Import Successful</h2>
+        <p class="text-gray-600">{{ imported_count }} records imported successfully.</p>
+        {% if error_count > 0 %}
+        <p class="text-yellow-600 mt-2">{{ error_count }} rows had errors and were skipped.</p>
+        {% endif %}
+    </div>
+    {% else %}
+    <div class="text-center">
+        <div class="text-5xl mb-4 text-red-500">&#10007;</div>
+        <h2 class="text-xl font-bold text-gray-900 mb-2">Import Failed</h2>
+        <p class="text-red-600">{{ error_message|default('An error occurred during import.') }}</p>
+    </div>
+    {% endif %}
+
+    <div class="mt-6 text-center">
+        <a href="{{ url_for('import_data.upload') }}" class="px-6 py-2.5 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition">
+            Import Another File
+        </a>
+    </div>
+</div>

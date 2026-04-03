@@ -1,0 +1,36 @@
+{% if trends|default([]) %}
+<table class="data-table">
+    <thead>
+        <tr>
+            <th>Building</th>
+            <th>Week</th>
+            <th>Avg Score</th>
+            <th>Inspections</th>
+            <th>4-Week Moving Avg</th>
+            <th>Trend</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in trends %}
+        <tr>
+            <td class="font-medium">{{ row.building_name }}</td>
+            <td>{{ row.week }}</td>
+            <td>{{ '%.1f'|format(row.avg_score) }}</td>
+            <td>{{ row.count }}</td>
+            <td class="font-medium">{{ '%.1f'|format(row.moving_avg) }}</td>
+            <td>
+                <div class="w-20 score-meter">
+                    <div class="score-fill {% if row.moving_avg >= 85 %}score-pass{% elif row.moving_avg >= 70 %}score-warning{% else %}score-fail{% endif %}"
+                         style="width: {{ [row.moving_avg, 100]|min }}%"></div>
+                </div>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<div class="text-center text-gray-400 py-8">
+    <p>No inspection data available yet.</p>
+    <p class="text-sm mt-2">Complete some inspections to see trend data.</p>
+</div>
+{% endif %}

@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}New Ledger Entry{% endblock %}
+{% block content %}
+<div class="max-w-2xl">
+    <h1 class="text-2xl font-bold text-gray-900 mb-6">New Ledger Entry</h1>
+
+    <div id="form-errors"></div>
+
+    <form hx-post="{{ url_for('finance.entry_create') }}" hx-target="#form-errors" hx-swap="innerHTML"
+          class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-4">
+
+        <div class="grid grid-cols-2 gap-4">
+            <div class="form-group">
+                <label class="form-label">Entry Type</label>
+                <select name="entry_type" class="form-select" required>
+                    <option value="charge">Charge</option>
+                    <option value="payment">Payment</option>
+                    <option value="refund">Refund</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Amount</label>
+                <input type="number" name="amount" step="0.01" min="0.01" class="form-input" required>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Invoice Number (optional)</label>
+            <input type="text" name="invoice_number" class="form-input">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Description</label>
+            <textarea name="description" rows="3" class="form-input"></textarea>
+        </div>
+
+        <div class="flex gap-3 pt-4">
+            <button type="submit" class="px-6 py-2.5 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition">Post Entry</button>
+            <a href="{{ url_for('finance.ledger') }}" class="px-6 py-2.5 bg-gray-200 text-gray-700 rounded-lg font-medium hover:bg-gray-300 transition">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

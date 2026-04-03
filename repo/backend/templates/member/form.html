@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Edit' if member else 'Create' }} Member{% endblock %}
+{% block content %}
+<div class="max-w-2xl">
+    <h1 class="text-2xl font-bold text-gray-900 mb-6">{{ 'Edit' if member else 'New' }} Member</h1>
+
+    <div id="form-errors"></div>
+
+    <form hx-post="{{ url_for('member.update', member_id=member.id) if member else url_for('member.create') }}"
+          hx-target="#form-errors" hx-swap="innerHTML"
+          class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-4">
+
+        <div class="form-group">
+            <label class="form-label">User</label>
+            <select name="user_id" class="form-select" {% if member %}disabled{% endif %}>
+                <option value="">Select user...</option>
+                {% for user in users|default([]) %}
+                <option value="{{ user.id }}" {% if member and member.user_id == user.id %}selected{% endif %}>
+                    {{ user.display_name }} ({{ user.username }})
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+            <div class="form-group">
+                <label class="form-label">Student ID</label>
+                <input type="text" name="student_id" class="form-input" value="{{ member.student_id if member else '' }}">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Phone</label>
+                <input type="text" name="phone" class="form-input" value="{{ member.phone if member else '' }}">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Emergency Contact</label>
+            <input type="text" name="emergency_contact" class="form-input" value="{{ member.emergency_contact if member else '' }}">
+        </div>
+
+        <div class="flex gap-3 pt-4">
+            <button type="submit" class="px-6 py-2.5 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition">
+                {{ 'Update' if member else 'Create' }}
+            </button>
+            <a href="{{ url_for('member.list') }}" class="px-6 py-2.5 bg-gray-200 text-gray-700 rounded-lg font-medium hover:bg-gray-300 transition">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

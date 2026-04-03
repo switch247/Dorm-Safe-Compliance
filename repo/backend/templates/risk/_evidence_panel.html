@@ -1,0 +1,36 @@
+<h2 class="font-semibold text-gray-900 mb-4">Evidence</h2>
+
+{% if has_permission('risk.evidence.upload') and case.status != 'closed' %}
+<form hx-post="{{ url_for('risk.case_evidence_upload', case_id=case.id) }}"
+      hx-target="#evidence-panel" hx-swap="innerHTML"
+      hx-encoding="multipart/form-data"
+      class="flex gap-3 mb-4">
+    <input type="file" name="file" required
+           class="flex-1 text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm hover:bg-indigo-700 transition">Upload</button>
+</form>
+{% endif %}
+
+<div class="space-y-2">
+    {% for attachment in evidence|default([]) %}
+    <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 bg-gray-200 rounded flex items-center justify-center text-xs text-gray-500">
+                {{ attachment.file_name.split('.')[-1]|upper if '.' in attachment.file_name else 'FILE' }}
+            </div>
+            <div>
+                <div class="text-sm font-medium text-gray-900">{{ attachment.file_name }}</div>
+                <div class="text-xs text-gray-400">
+                    {{ attachment.uploader.display_name if attachment.uploader else '' }} — {{ attachment.created_at.strftime('%Y-%m-%d %H:%M') }}
+                    {% if attachment.file_size %} — {{ (attachment.file_size / 1024)|round(1) }} KB{% endif %}
+                </div>
+            </div>
+        </div>
+        {% if attachment.is_archived %}
+        <span class="badge badge-gray">Archived</span>
+        {% endif %}
+    </div>
+    {% else %}
+    <p class="text-sm text-gray-400 py-4 text-center">No evidence uploaded.</p>
+    {% endfor %}
+</div>

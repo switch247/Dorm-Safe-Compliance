@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+
+{% block title %}Remediation Tasks{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+    <h1 class="text-2xl font-bold text-gray-900">Remediation Tasks</h1>
+    <p class="mt-1 text-sm text-gray-500">Track and manage remediation work orders from failed inspections.</p>
+</div>
+
+<!-- Filter Tabs -->
+<div class="mb-6 border-b border-gray-200">
+    <nav class="flex gap-1 -mb-px">
+        {% set tabs = [
+            ('all', 'All', counts.all, 'gray'),
+            ('open', 'Open', counts.open, 'blue'),
+            ('in_progress', 'In Progress', counts.in_progress, 'yellow'),
+            ('overdue', 'Overdue', counts.overdue, 'red'),
+            ('completed', 'Completed', counts.completed, 'green'),
+        ] %}
+        {% for key, label, count, color in tabs %}
+        <a href="{{ url_for('remediation.index', status=key) }}"
+           class="group inline-flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors
+                  {% if status_filter == key %}
+                  border-indigo-500 text-indigo-600
+                  {% else %}
+                  border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300
+                  {% endif %}">
+            {{ label }}
+            <span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-xs font-semibold
+                         {% if status_filter == key %}
+                         bg-indigo-100 text-indigo-600
+                         {% elif key == 'overdue' and count > 0 %}
+                         bg-red-100 text-red-700
+                         {% else %}
+                         bg-gray-100 text-gray-600
+                         {% endif %}">
+                {{ count }}
+            </span>
+        </a>
+        {% endfor %}
+    </nav>
+</div>
+
+<!-- Task List -->
+{% if tasks %}
+<div class="space-y-3">
+    {% for task in tasks %}
+    {% include 'remediation/_task_card.html' %}
+    {% endfor %}
+</div>
+
+<!-- Pagination -->
+{% if pagination.pages > 1 %}
+<div class="mt-6 flex items-center justify-between">
+    <p class="text-sm text-gray-500">
+        Showing {{ ((pagination.page - 1) * pagination.per_page) + 1 }}–{{ [pagination.page * pagination.per_page, pagination.total]|min }} of {{ pagination.total }}
+    </p>
+    <div class="flex items-center gap-1">
+        {% if pagination.has_prev %}
+        <a href="?status={{ status_filter }}&page={{ pagination.prev_num }}"
+           class="px-3 py-1.5 text-sm font-medium text-gray-600 bg-white border border-gray-300 rounded-md hover:bg-gray-50">&laquo; Prev</a>
+        {% endif %}
+        {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+            {% if p %}
+            <a href="?status={{ status_filter }}&page={{ p }}"
+               class="px-3 py-1.5 text-sm font-medium rounded-md border
+                      {% if p == pagination.page %}
+                      bg-indigo-50 border-indigo-300 text-indigo-600
+                      {% else %}
+                      bg-white border-gray-300 text-gray-600 hover:bg-gray-50
+                      {% endif %}">{{ p }}</a>
+            {% else %}
+            <span class="px-2 text-gray-400">&hellip;</span>
+            {% endif %}
+        {% endfor %}
+        {% if pagination.has_next %}
+        <a href="?status={{ status_filter }}&page={{ pagination.next_num }}"
+           class="px-3 py-1.5 text-sm font-medium text-gray-600 bg-white border border-gray-300 rounded-md hover:bg-gray-50">Next &raquo;</a>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+{% else %}
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 p-12 text-center">
+    <svg class="mx-auto w-12 h-12 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+    </svg>
+    <h3 class="mt-4 text-lg font-medium text-gray-900">No Tasks Found</h3>
+    <p class="mt-2 text-sm text-gray-500">
+        {% if status_filter == 'overdue' %}
+        No overdue remediation tasks. All tasks are on track.
+        {% elif status_filter != 'all' %}
+        No tasks with status "{{ status_labels.get(status_filter, status_filter) }}".
+        {% else %}
+        No remediation tasks have been created yet.
+        {% endif %}
+    </p>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% block title %}Cases{% endblock %}
+{% block content %}
+<div class="mb-6">
+    <h1 class="text-2xl font-bold text-gray-900">Cases</h1>
+    <p class="text-gray-500 mt-1">Manage risk-related cases and track their resolution.</p>
+</div>
+
+<!-- Filters -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-6">
+    <form method="GET" class="flex flex-wrap gap-4 items-end">
+        <div class="flex-1 min-w-[200px]">
+            <label class="block text-xs font-medium text-gray-500 mb-1">Search</label>
+            <input type="text" name="search" value="{{ search or '' }}"
+                   placeholder="Search cases..."
+                   class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+        </div>
+        <div class="w-48">
+            <label class="block text-xs font-medium text-gray-500 mb-1">Status</label>
+            <select name="status"
+                    class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                <option value="">All Statuses</option>
+                {% for s in ['new', 'under_review', 'action_required', 'closed'] %}
+                <option value="{{ s }}" {{ 'selected' if status == s }}>{{ s|replace('_', ' ')|title }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit"
+                class="px-4 py-2 bg-gray-100 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-200 transition-colors">
+            Filter
+        </button>
+    </form>
+</div>
+
+<!-- Cases Table -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <table class="w-full text-sm">
+        <thead class="bg-gray-50 border-b border-gray-200">
+            <tr>
+                <th class="text-left px-6 py-3 font-medium text-gray-500">Case Number</th>
+                <th class="text-left px-6 py-3 font-medium text-gray-500">Summary</th>
+                <th class="text-left px-6 py-3 font-medium text-gray-500">Status</th>
+                <th class="text-left px-6 py-3 font-medium text-gray-500">Assigned To</th>
+                <th class="text-left px-6 py-3 font-medium text-gray-500">Created</th>
+                <th class="px-6 py-3"></th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+            {% for case in cases %}
+            <tr class="hover:bg-gray-50 transition-colors">
+                <td class="px-6 py-4">
+                    <a href="{{ url_for('risk.case_detail', case_id=case.id) }}"
+                       class="font-medium text-indigo-600 hover:text-indigo-800">
+                        {{ case.case_number }}
+                    </a>
+                </td>
+                <td class="px-6 py-4 text-gray-700 max-w-xs truncate">
+                    {{ case.summary or '—' }}
+                </td>
+                <td class="px-6 py-4">
+                    {% set status_colors = {'new': 'bg-blue-100 text-blue-800', 'under_review': 'bg-yellow-100 text-yellow-800', 'action_required': 'bg-orange-100 text-orange-800', 'closed': 'bg-gray-100 text-gray-800'} %}
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ status_colors.get(case.status, 'bg-gray-100 text-gray-800') }}">
+                        {{ case.status|replace('_', ' ')|title }}
+                    </span>
+                </td>
+                <td class="px-6 py-4 text-gray-600">
+                    {{ case.assignee.display_name if case.assignee else 'Unassigned' }}
+                </td>
+                <td class="px-6 py-4 text-gray-500">
+                    {{ case.created_at.strftime('%Y-%m-%d') }}
+                </td>
+                <td class="px-6 py-4 text-right">
+                    <a href="{{ url_for('risk.case_detail', case_id=case.id) }}"
+                       class="text-gray-400 hover:text-gray-600">
+                        <svg class="w-5 h-5 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                        </svg>
+                    </a>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="6" class="px-6 py-12 text-center text-gray-400">
+                    No cases found.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% if pagination %}
+<div class="mt-6">
+    {% include 'components/_pagination.html' %}
+</div>
+{% endif %}
+{% endblock %}

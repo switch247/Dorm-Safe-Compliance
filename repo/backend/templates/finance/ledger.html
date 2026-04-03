@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% block title %}Finance Ledger{% endblock %}
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <h1 class="text-2xl font-bold text-gray-900">Finance Ledger</h1>
+    {% if has_permission('finance.ledger.post') %}
+    <a href="{{ url_for('finance.entry_create') }}" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm hover:bg-indigo-700 transition">New Entry</a>
+    {% endif %}
+</div>
+
+<div class="bg-white rounded-xl border border-gray-200 shadow-sm mb-4">
+    <div class="px-6 py-3 border-b border-gray-100 flex items-center gap-4">
+        <select hx-get="{{ url_for('finance.ledger') }}" hx-target="#main-content" hx-swap="innerHTML"
+                name="type" class="form-select w-40">
+            <option value="">All Types</option>
+            <option value="charge" {% if request.args.get('type')=='charge' %}selected{% endif %}>Charge</option>
+            <option value="payment" {% if request.args.get('type')=='payment' %}selected{% endif %}>Payment</option>
+            <option value="refund" {% if request.args.get('type')=='refund' %}selected{% endif %}>Refund</option>
+            <option value="reversal" {% if request.args.get('type')=='reversal' %}selected{% endif %}>Reversal</option>
+        </select>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Amount</th>
+                <th>Description</th>
+                <th>Invoice</th>
+                <th>Posted By</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for entry in entries|default([]) %}
+            <tr>
+                <td>{{ entry.posted_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td><span class="badge {% if entry.entry_type == 'charge' %}badge-info{% elif entry.entry_type == 'payment' %}badge-success{% elif entry.entry_type == 'reversal' %}badge-danger{% else %}badge-warning{% endif %}">{{ entry.entry_type }}</span></td>
+                <td class="font-mono {% if entry.entry_type in ('refund', 'reversal') %}text-red-600{% else %}text-gray-900{% endif %}">
+                    {{ '%.2f'|format(entry.amount) }}
+                </td>
+                <td>{{ entry.description or '—' }}</td>
+                <td>{{ entry.invoice.invoice_number if entry.invoice else '—' }}</td>
+                <td>{{ entry.poster.display_name if entry.poster else '—' }}</td>
+                <td>
+                    {% if has_permission('finance.ledger.reverse') and entry.entry_type not in ('reversal', 'refund') %}
+                    <button hx-post="{{ url_for('finance.entry_reverse', entry_id=entry.id) }}"
+                            hx-target="#main-content" hx-swap="innerHTML"
+                            hx-confirm="Create reversal entry?"
+                            class="text-sm text-red-600 hover:text-red-800">Reverse</button>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="text-center text-gray-400 py-8">No entries found</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% if pagination %}
+{% include 'components/_pagination.html' %}
+{% endif %}
+{% endblock %}

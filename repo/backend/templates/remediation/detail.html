@@ -1,0 +1,247 @@
+{% extends 'base.html' %}
+
+{% block title %}Remediation — {{ task.id[:8] }}{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+    <nav class="flex items-center gap-2 text-sm text-gray-500 mb-4">
+        <a href="{{ url_for('remediation.index') }}" class="hover:text-indigo-600 transition-colors">Remediation</a>
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+        </svg>
+        <span class="text-gray-900 font-medium">Task {{ task.id[:8] }}</span>
+    </nav>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6" id="task-detail">
+
+    <!-- Main Info -->
+    <div class="lg:col-span-2 space-y-6">
+
+        <!-- Task Card -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden
+                    {% if task.is_overdue %}border-l-4 border-l-red-500{% endif %}">
+            <div class="px-6 py-5">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <h1 class="text-xl font-bold text-gray-900">Remediation Task</h1>
+                        <p class="mt-1 text-xs text-gray-400 font-mono">{{ task.id }}</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        {% if task.is_overdue %}
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800">
+                            <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+                            </svg>
+                            Overdue
+                        </span>
+                        {% endif %}
+                        {% set status_colors = {
+                            'open': 'bg-blue-100 text-blue-800',
+                            'in_progress': 'bg-yellow-100 text-yellow-800',
+                            'completed': 'bg-green-100 text-green-800',
+                        } %}
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold {{ status_colors.get(task.status, 'bg-gray-100 text-gray-800') }}">
+                            {{ status_labels.get(task.status, task.status) }}
+                        </span>
+                    </div>
+                </div>
+
+                {% if task.description %}
+                <div class="mt-4">
+                    <p class="text-sm text-gray-700 leading-relaxed">{{ task.description }}</p>
+                </div>
+                {% endif %}
+
+                <div class="mt-6 grid grid-cols-2 gap-4">
+                    <div>
+                        <dt class="text-xs font-medium text-gray-500 uppercase tracking-wider">Room</dt>
+                        <dd class="mt-1 text-sm font-medium text-gray-900">
+                            {{ task.room.number if task.room else 'N/A' }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium text-gray-500 uppercase tracking-wider">Assigned To</dt>
+                        <dd class="mt-1 text-sm font-medium text-gray-900">
+                            {% if task.assignee %}
+                                {{ task.assignee.first_name or task.assignee.username }} {{ task.assignee.last_name or '' }}
+                            {% else %}
+                                <span class="text-gray-400">Unassigned</span>
+                            {% endif %}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium text-gray-500 uppercase tracking-wider">Due Date</dt>
+                        <dd class="mt-1 text-sm font-medium {% if task.is_overdue %}text-red-600{% else %}text-gray-900{% endif %}">
+                            {{ task.due_at.strftime('%b %d, %Y %I:%M %p') if task.due_at else '—' }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium text-gray-500 uppercase tracking-wider">Created</dt>
+                        <dd class="mt-1 text-sm font-medium text-gray-900">
+                            {{ task.created_at.strftime('%b %d, %Y %I:%M %p') if task.created_at else '—' }}
+                        </dd>
+                    </div>
+                    {% if task.completed_at %}
+                    <div>
+                        <dt class="text-xs font-medium text-gray-500 uppercase tracking-wider">Completed</dt>
+                        <dd class="mt-1 text-sm font-medium text-green-600">
+                            {{ task.completed_at.strftime('%b %d, %Y %I:%M %p') }}
+                        </dd>
+                    </div>
+                    {% endif %}
+                    <div>
+                        <dt class="text-xs font-medium text-gray-500 uppercase tracking-wider">Inspection</dt>
+                        <dd class="mt-1 text-sm font-mono text-gray-500">
+                            {{ task.inspection_record_id[:8] if task.inspection_record_id else '—' }}
+                        </dd>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- History Timeline -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-200 bg-gray-50">
+                <h2 class="text-sm font-semibold text-gray-900 uppercase tracking-wider">Activity Timeline</h2>
+            </div>
+            <div class="px-6 py-4" id="history-timeline">
+                {% if history %}
+                <div class="flow-root">
+                    <ul class="-mb-8">
+                        {% for entry in history %}
+                        {% include 'remediation/_history_entry.html' %}
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% else %}
+                <p class="text-sm text-gray-400 text-center py-4">No activity recorded yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar: Actions -->
+    <div class="space-y-6">
+
+        <!-- Status Update -->
+        {% if task.status != 'completed' %}
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-200 bg-gray-50">
+                <h2 class="text-sm font-semibold text-gray-900 uppercase tracking-wider">Update Status</h2>
+            </div>
+            <div class="p-6 space-y-3">
+                {% set transitions = {
+                    'open': [('in_progress', 'Start Work', 'yellow'), ('completed', 'Mark Complete', 'green')],
+                    'in_progress': [('open', 'Reopen', 'blue'), ('completed', 'Mark Complete', 'green')],
+                } %}
+                {% for new_status, label, color in transitions.get(task.status, []) %}
+                <form hx-post="{{ url_for('remediation.update_task_status', task_id=task.id) }}"
+                      hx-target="#task-detail"
+                      hx-swap="outerHTML"
+                      class="flex flex-col gap-2">
+                    <input type="hidden" name="status" value="{{ new_status }}">
+                    <input type="text"
+                           name="note"
+                           placeholder="Optional note..."
+                           class="block w-full text-xs rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                    {% set btn_colors = {
+                        'yellow': 'bg-yellow-500 hover:bg-yellow-600 focus:ring-yellow-400',
+                        'green': 'bg-green-600 hover:bg-green-700 focus:ring-green-500',
+                        'blue': 'bg-blue-500 hover:bg-blue-600 focus:ring-blue-400',
+                    } %}
+                    <button type="submit"
+                            class="w-full px-4 py-2 text-sm font-medium text-white rounded-lg focus:ring-2 focus:ring-offset-2 transition-colors {{ btn_colors.get(color, 'bg-gray-500') }}">
+                        {{ label }}
+                    </button>
+                </form>
+                {% endfor %}
+            </div>
+        </div>
+        {% else %}
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-200 bg-gray-50">
+                <h2 class="text-sm font-semibold text-gray-900 uppercase tracking-wider">Update Status</h2>
+            </div>
+            <div class="p-6">
+                <form hx-post="{{ url_for('remediation.update_task_status', task_id=task.id) }}"
+                      hx-target="#task-detail"
+                      hx-swap="outerHTML"
+                      class="flex flex-col gap-2">
+                    <input type="hidden" name="status" value="open">
+                    <input type="text"
+                           name="note"
+                           placeholder="Reason for reopening..."
+                           class="block w-full text-xs rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                    <button type="submit"
+                            class="w-full px-4 py-2 text-sm font-medium text-white bg-blue-500 rounded-lg hover:bg-blue-600 focus:ring-2 focus:ring-blue-400 focus:ring-offset-2 transition-colors">
+                        Reopen Task
+                    </button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Add Note -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-200 bg-gray-50">
+                <h2 class="text-sm font-semibold text-gray-900 uppercase tracking-wider">Add Note</h2>
+            </div>
+            <div class="p-6">
+                <form hx-post="{{ url_for('remediation.add_note', task_id=task.id) }}"
+                      hx-target="#task-detail"
+                      hx-swap="outerHTML"
+                      class="flex flex-col gap-3">
+                    <textarea name="note"
+                              rows="3"
+                              required
+                              placeholder="Enter a note about this task..."
+                              class="block w-full text-sm rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 resize-none"></textarea>
+                    <button type="submit"
+                            class="w-full px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-colors">
+                        Add Note
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Quick Info -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-200 bg-gray-50">
+                <h2 class="text-sm font-semibold text-gray-900 uppercase tracking-wider">Related Inspection</h2>
+            </div>
+            <div class="p-6">
+                {% if task.inspection_record %}
+                <dl class="space-y-3">
+                    <div>
+                        <dt class="text-xs text-gray-500">Score</dt>
+                        <dd class="text-sm font-semibold {% if task.inspection_record.passed %}text-green-600{% else %}text-red-600{% endif %}">
+                            {{ '%.1f'|format(task.inspection_record.total_score) if task.inspection_record.total_score is not none else '—' }}%
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-gray-500">Inspector</dt>
+                        <dd class="text-sm text-gray-900">
+                            {% if task.inspection_record.inspector %}
+                                {{ task.inspection_record.inspector.first_name or task.inspection_record.inspector.username }}
+                                {{ task.inspection_record.inspector.last_name or '' }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-gray-500">Finalized</dt>
+                        <dd class="text-sm text-gray-900">
+                            {{ task.inspection_record.finalized_at.strftime('%b %d, %Y') if task.inspection_record.finalized_at else '—' }}
+                        </dd>
+                    </div>
+                </dl>
+                {% else %}
+                <p class="text-sm text-gray-400">No linked inspection record.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,201 @@
+{% extends 'base.html' %}
+{% block title %}{{ member.user.display_name if member.user else 'Member' }}{% endblock %}
+{% block content %}
+<div class="mb-6">
+    <div class="flex items-center gap-2 text-sm text-gray-500 mb-2">
+        <a href="{{ url_for('member.list') }}" class="hover:text-indigo-600">Members</a>
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        <span class="text-gray-900">{{ member.user.display_name if member.user else 'Member' }}</span>
+    </div>
+    <div class="flex items-center justify-between">
+        <h1 class="text-2xl font-bold text-gray-900">{{ member.user.display_name if member.user else 'Unknown User' }}</h1>
+        {% if has_permission('club.member.update') %}
+        <button onclick="document.getElementById('edit-modal').classList.remove('hidden')"
+                class="px-4 py-2 bg-white text-gray-700 text-sm font-medium rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors">
+            Edit Member
+        </button>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Info cards -->
+<div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        <div class="text-xs font-medium text-gray-500 uppercase">Student ID</div>
+        <div class="text-lg font-semibold text-gray-900 mt-1">{{ member.student_id or '—' }}</div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        <div class="text-xs font-medium text-gray-500 uppercase">Email</div>
+        <div class="text-sm font-medium text-gray-900 mt-1">{{ member.user.email if member.user and member.user.email else '—' }}</div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        <div class="text-xs font-medium text-gray-500 uppercase">Phone</div>
+        <div class="text-sm font-medium text-gray-900 mt-1">{{ member.phone or '—' }}</div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        <div class="text-xs font-medium text-gray-500 uppercase">Emergency Contact</div>
+        <div class="text-sm font-medium text-gray-900 mt-1">{{ member.emergency_contact or '—' }}</div>
+    </div>
+</div>
+
+<!-- Tags section -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6">
+    <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-semibold text-gray-900">Tags</h3>
+    </div>
+    <div class="flex flex-wrap gap-2 mb-3">
+        {% for tag in tags %}
+        <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700">
+            {{ tag.tag_name }}
+            {% if has_permission('club.member.update') %}
+            <form method="POST" action="{{ url_for('member.manage_tags', id=member.id) }}" class="inline">
+                <input type="hidden" name="action" value="remove">
+                <input type="hidden" name="tag_name" value="{{ tag.tag_name }}">
+                <button type="submit" class="text-indigo-400 hover:text-indigo-700 ml-0.5">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </form>
+            {% endif %}
+        </span>
+        {% else %}
+        <span class="text-sm text-gray-400">No tags assigned.</span>
+        {% endfor %}
+    </div>
+    {% if has_permission('club.member.update') %}
+    <form method="POST" action="{{ url_for('member.manage_tags', id=member.id) }}"
+          hx-post="{{ url_for('member.manage_tags', id=member.id) }}"
+          class="flex items-center gap-2">
+        <input type="hidden" name="action" value="add">
+        <input type="text" name="tag_name" placeholder="Add a tag..." required
+               class="px-3 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+        <button type="submit"
+                class="px-3 py-1.5 bg-indigo-600 text-white text-sm rounded-lg hover:bg-indigo-700 transition-colors">
+            Add
+        </button>
+    </form>
+    {% endif %}
+</div>
+
+<!-- Membership history -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mb-6">
+    <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-gray-900">Membership History</h3>
+        {% if has_permission('club.member.update') %}
+        <button onclick="document.getElementById('membership-modal').classList.remove('hidden')"
+                class="text-sm text-indigo-600 hover:text-indigo-800 font-medium">
+            + Add Membership
+        </button>
+        {% endif %}
+    </div>
+    <div id="membership-panel">
+        {% include 'member/_membership_history.html' %}
+    </div>
+</div>
+
+<!-- Edit member modal -->
+{% if has_permission('club.member.update') %}
+<div id="edit-modal" class="hidden fixed inset-0 z-50 overflow-y-auto">
+    <div class="flex items-center justify-center min-h-screen px-4">
+        <div class="fixed inset-0 bg-black bg-opacity-30" onclick="document.getElementById('edit-modal').classList.add('hidden')"></div>
+        <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full relative z-10 p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-semibold text-gray-900">Edit Member</h2>
+                <button onclick="document.getElementById('edit-modal').classList.add('hidden')" class="text-gray-400 hover:text-gray-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <form method="POST" action="{{ url_for('member.update', id=member.id) }}"
+                  hx-post="{{ url_for('member.update', id=member.id) }}">
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Student ID</label>
+                        <input type="text" name="student_id" value="{{ member.student_id or '' }}"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Phone</label>
+                        <input type="text" name="phone" value="{{ member.phone or '' }}"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Emergency Contact</label>
+                        <input type="text" name="emergency_contact" value="{{ member.emergency_contact or '' }}"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                </div>
+                <div class="mt-6 flex justify-end gap-3">
+                    <button type="button" onclick="document.getElementById('edit-modal').classList.add('hidden')"
+                            class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">Cancel</button>
+                    <button type="submit"
+                            class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add membership modal -->
+<div id="membership-modal" class="hidden fixed inset-0 z-50 overflow-y-auto">
+    <div class="flex items-center justify-center min-h-screen px-4">
+        <div class="fixed inset-0 bg-black bg-opacity-30" onclick="document.getElementById('membership-modal').classList.add('hidden')"></div>
+        <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full relative z-10 p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-semibold text-gray-900">Add Membership</h2>
+                <button onclick="document.getElementById('membership-modal').classList.add('hidden')" class="text-gray-400 hover:text-gray-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <form method="POST" action="{{ url_for('member.add_membership', id=member.id) }}"
+                  hx-post="{{ url_for('member.add_membership', id=member.id) }}">
+                <div id="membership-errors"></div>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Club <span class="text-red-500">*</span></label>
+                        <select name="club_id" required
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            <option value="">Select a club...</option>
+                            {% for club in clubs %}
+                            <option value="{{ club.id }}">{{ club.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Department</label>
+                            <select name="department_id"
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                <option value="">None</option>
+                                {% for dept in all_departments %}
+                                <option value="{{ dept.id }}">{{ dept.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Position</label>
+                            <select name="position_id"
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                <option value="">None</option>
+                                {% for pos in all_positions %}
+                                <option value="{{ pos.id }}">{{ pos.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Joined Date</label>
+                        <input type="date" name="joined_date"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                </div>
+                <div class="mt-6 flex justify-end gap-3">
+                    <button type="button" onclick="document.getElementById('membership-modal').classList.add('hidden')"
+                            class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">Cancel</button>
+                    <button type="submit"
+                            class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700">Add Membership</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

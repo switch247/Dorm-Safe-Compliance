@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="mb-6">
+    <h1 class="text-2xl font-bold text-gray-900">Dashboard</h1>
+    <p class="text-gray-500 mt-1">Welcome back, {{ current_user.display_name }}.</p>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+    {% if has_permission('inspection.record.view') %}
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+        <div class="text-sm font-medium text-gray-500">Active Inspections</div>
+        <div class="text-3xl font-bold text-gray-900 mt-2">{{ stats.active_inspections|default(0) }}</div>
+    </div>
+    {% endif %}
+
+    {% if has_permission('remediation.view') %}
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+        <div class="text-sm font-medium text-gray-500">Open Remediation</div>
+        <div class="text-3xl font-bold text-gray-900 mt-2">{{ stats.open_remediation|default(0) }}</div>
+        {% if stats.overdue_remediation|default(0) > 0 %}
+        <div class="text-sm text-red-600 mt-1">{{ stats.overdue_remediation }} overdue</div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% if has_permission('risk.case.view') %}
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+        <div class="text-sm font-medium text-gray-500">Open Cases</div>
+        <div class="text-3xl font-bold text-gray-900 mt-2">{{ stats.open_cases|default(0) }}</div>
+    </div>
+    {% endif %}
+
+    {% if has_permission('club.view') %}
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+        <div class="text-sm font-medium text-gray-500">Active Clubs</div>
+        <div class="text-3xl font-bold text-gray-900 mt-2">{{ stats.active_clubs|default(0) }}</div>
+    </div>
+    {% endif %}
+</div>
+
+{% if has_permission('remediation.view') and overdue_tasks %}
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6">
+    <h2 class="text-lg font-semibold text-gray-900 mb-4">Overdue Remediation Tasks</h2>
+    <div class="space-y-3">
+        {% for task in overdue_tasks %}
+        <div class="flex items-center justify-between p-3 bg-red-50 border border-red-200 rounded-lg">
+            <div>
+                <span class="font-medium text-gray-900">Room {{ task.room.number }}</span>
+                <span class="text-sm text-gray-500 ml-2">Due: {{ task.due_at.strftime('%Y-%m-%d %H:%M') }}</span>
+            </div>
+            <a href="{{ url_for('remediation.detail', task_id=task.id) }}"
+               class="text-sm text-indigo-600 hover:text-indigo-800">View</a>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if recent_activity %}
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+    <h2 class="text-lg font-semibold text-gray-900 mb-4">Recent Activity</h2>
+    <div class="space-y-2">
+        {% for entry in recent_activity %}
+        <div class="flex items-center text-sm py-2 border-b border-gray-100 last:border-0">
+            <span class="text-gray-400 w-36 flex-shrink-0">{{ entry.created_at.strftime('%m/%d %H:%M') }}</span>
+            <span class="text-gray-600">{{ entry.action }}</span>
+            {% if entry.details %}
+            <span class="text-gray-400 ml-2">— {{ entry.details[:80] }}</span>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}

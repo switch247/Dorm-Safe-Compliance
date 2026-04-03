@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+{% block title %}{{ template.name }}{% endblock %}
+{% block content %}
+<div class="mb-6">
+    <nav class="flex items-center text-sm text-gray-500 mb-4">
+        <a href="{{ url_for('inspection.templates_list') }}" class="hover:text-indigo-600">Templates</a>
+        <svg class="w-4 h-4 mx-2 text-gray-300" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/>
+        </svg>
+        <span class="text-gray-900 font-medium">{{ template.name }}</span>
+    </nav>
+</div>
+
+<!-- Template Info Card -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6">
+    <div class="flex items-start justify-between">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">{{ template.name }}</h1>
+            {% if template.description %}
+            <p class="text-gray-500 mt-1">{{ template.description }}</p>
+            {% endif %}
+        </div>
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium
+            {% if template.category == 'hygiene' %}bg-green-100 text-green-800
+            {% elif template.category == 'safety' %}bg-red-100 text-red-800
+            {% elif template.category == 'maintenance' %}bg-yellow-100 text-yellow-800
+            {% else %}bg-gray-100 text-gray-800{% endif %}">
+            {{ template.category|capitalize }}
+        </span>
+    </div>
+
+    <div class="mt-4 grid grid-cols-3 gap-4">
+        <div class="bg-gray-50 rounded-lg p-3">
+            <div class="text-xs font-medium text-gray-500">Pass Threshold</div>
+            <div class="text-lg font-bold text-gray-900 mt-1">{{ template.pass_threshold }}%</div>
+        </div>
+        <div class="bg-gray-50 rounded-lg p-3">
+            <div class="text-xs font-medium text-gray-500">Remediation Window</div>
+            <div class="text-lg font-bold text-gray-900 mt-1">{{ template.remediation_window_hours }}h</div>
+        </div>
+        <div class="bg-gray-50 rounded-lg p-3">
+            <div class="text-xs font-medium text-gray-500">Status</div>
+            <div class="text-lg font-bold mt-1 {% if template.is_active %}text-emerald-600{% else %}text-gray-400{% endif %}">
+                {{ 'Active' if template.is_active else 'Inactive' }}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Versions Section -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mb-6">
+    <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+        <h2 class="text-lg font-semibold text-gray-900">Versions</h2>
+        {% if has_permission('inspection.template.edit') %}
+        <form method="POST"
+              action="{{ url_for('inspection.version_create', template_id=template.id) }}"
+              hx-post="{{ url_for('inspection.version_create', template_id=template.id) }}">
+            <input type="hidden" name="clone_items" value="true">
+            <button type="submit"
+                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-indigo-600 bg-indigo-50 rounded-lg hover:bg-indigo-100 transition-colors">
+                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                </svg>
+                New Version
+            </button>
+        </form>
+        {% endif %}
+    </div>
+
+    <div class="divide-y divide-gray-100">
+        {% for version in versions %}
+        <div class="px-6 py-4 hover:bg-gray-50 transition-colors" id="version-{{ version.id }}">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <span class="text-sm font-bold text-gray-900">v{{ version.version_number }}</span>
+                    {% if version.status == 'published' %}
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
+                        Published
+                    </span>
+                    {% if version.published_at %}
+                    <span class="text-xs text-gray-400">{{ version.published_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                    {% endif %}
+                    {% else %}
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
+                        Draft
+                    </span>
+                    {% endif %}
+                </div>
+                <div class="flex items-center gap-2">
+                    {% if version.status == 'draft' and has_permission('inspection.template.edit') %}
+                    <form method="POST"
+                          action="{{ url_for('inspection.version_publish', version_id=version.id) }}"
+                          hx-post="{{ url_for('inspection.version_publish', version_id=version.id) }}"
+                          hx-confirm="Publish this version? It will become immutable.">
+                        <button type="submit"
+                                class="inline-flex items-center px-3 py-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 rounded-lg hover:bg-emerald-100 transition-colors">
+                            Publish
+                        </button>
+                    </form>
+                    {% endif %}
+                    <button type="button"
+                            class="inline-flex items-center px-3 py-1.5 text-xs font-medium text-gray-600 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+                            hx-get="{{ url_for('inspection.version_items', version_id=version.id) }}"
+                            hx-target="#items-panel-{{ version.id }}"
+                            hx-swap="innerHTML">
+                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/>
+                        </svg>
+                        Items
+                    </button>
+                </div>
+            </div>
+
+            <!-- Items panel (loaded via HTMX) -->
+            <div id="items-panel-{{ version.id }}" class="mt-3"></div>
+        </div>
+        {% else %}
+        <div class="px-6 py-8 text-center text-gray-400 text-sm">
+            No versions yet. Create a new version to start adding inspection items.
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

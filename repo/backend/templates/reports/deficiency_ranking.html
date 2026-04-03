@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Deficiency Ranking{% endblock %}
+{% block content %}
+<div class="mb-6">
+    <h1 class="text-2xl font-bold text-gray-900">Top Recurring Deficiencies</h1>
+</div>
+<div class="bg-white rounded-xl border border-gray-200 shadow-sm">
+    <table class="data-table">
+        <thead>
+            <tr><th>#</th><th>Item</th><th>Fail Count</th><th>Avg Score</th><th>Impact</th></tr>
+        </thead>
+        <tbody>
+            {% for item in deficiencies|default([]) %}
+            <tr>
+                <td>{{ loop.index }}</td>
+                <td class="font-medium">{{ item.name }}</td>
+                <td><span class="badge badge-danger">{{ item.fail_count }}</span></td>
+                <td>{{ '%.2f'|format(item.avg_score) }}</td>
+                <td>
+                    <div class="w-24 score-meter">
+                        <div class="score-fill score-fail" style="width: {{ (item.fail_count / (deficiencies[0].fail_count or 1) * 100)|round }}%"></div>
+                    </div>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center text-gray-400 py-8">No data available</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

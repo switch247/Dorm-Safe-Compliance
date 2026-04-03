@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% block title %}User: {{ user.display_name }}{% endblock %}
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900">{{ user.display_name }}</h1>
+        <p class="text-gray-500">@{{ user.username }}</p>
+    </div>
+    <div class="flex gap-2">
+        {% if has_permission('admin.users.update') %}
+        <a href="{{ url_for('admin.user_detail', user_id=user.id) }}" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm hover:bg-indigo-700">Edit</a>
+        {% endif %}
+        {% if user.is_locked and has_permission('admin.users.reset_password') %}
+        <form hx-post="{{ url_for('admin.user_unlock', user_id=user.id) }}" hx-target="#main-content" hx-swap="innerHTML">
+            <button type="submit" class="px-4 py-2 bg-yellow-600 text-white rounded-lg text-sm hover:bg-yellow-700">Unlock</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white p-4 rounded-xl border border-gray-200">
+        <div class="text-sm text-gray-500">Status</div>
+        <span class="badge {% if user.is_locked %}badge-danger{% elif user.is_active %}badge-success{% else %}badge-gray{% endif %} mt-1">
+            {% if user.is_locked %}Locked{% elif user.is_active %}Active{% else %}Inactive{% endif %}
+        </span>
+    </div>
+    <div class="bg-white p-4 rounded-xl border border-gray-200">
+        <div class="text-sm text-gray-500">2FA</div>
+        <span class="badge {% if user.totp_enabled %}badge-success{% else %}badge-gray{% endif %} mt-1">{{ 'Enabled' if user.totp_enabled else 'Disabled' }}</span>
+    </div>
+    <div class="bg-white p-4 rounded-xl border border-gray-200">
+        <div class="text-sm text-gray-500">Roles</div>
+        <div class="mt-1">{% for role in user.roles %}<span class="badge badge-info mr-1">{{ role.name }}</span>{% endfor %}</div>
+    </div>
+    <div class="bg-white p-4 rounded-xl border border-gray-200">
+        <div class="text-sm text-gray-500">Failed Attempts</div>
+        <div class="font-medium mt-1">{{ user.failed_attempts }}</div>
+    </div>
+</div>
+
+{% if has_permission('admin.users.reset_password') %}
+<div class="bg-white p-6 rounded-xl border border-gray-200 mb-6">
+    <h2 class="font-semibold text-gray-900 mb-3">Reset Password</h2>
+    <form hx-post="{{ url_for('admin.user_reset_password', user_id=user.id) }}" hx-target="#reset-result" hx-swap="innerHTML" class="flex gap-3">
+        <input type="password" name="new_password" class="form-input w-64" placeholder="New password" required>
+        <button type="submit" class="px-4 py-2 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700">Reset</button>
+    </form>
+    <div id="reset-result" class="mt-2"></div>
+</div>
+{% endif %}
+
+{% if has_permission('admin.sessions.manage') %}
+<div class="bg-white rounded-xl border border-gray-200">
+    <div class="px-6 py-4 border-b border-gray-100">
+        <h2 class="font-semibold text-gray-900">Active Sessions</h2>
+    </div>
+    <table class="data-table">
+        <thead><tr><th>Device</th><th>IP</th><th>Last Activity</th><th>Created</th><th>Actions</th></tr></thead>
+        <tbody>
+            {% for session in sessions|default([]) %}
+            <tr>
+                <td class="text-sm">{{ session.device_info[:60] if session.device_info else '—' }}</td>
+                <td>{{ session.ip_address or '—' }}</td>
+                <td>{{ session.last_activity.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td>{{ session.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td>
+                    <button hx-post="{{ url_for('admin.session_revoke', session_id=session.id) }}"
+                            hx-target="#main-content" hx-swap="innerHTML"
+                            class="text-sm text-red-600 hover:text-red-800">Revoke</button>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center text-gray-400 py-4">No active sessions</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}

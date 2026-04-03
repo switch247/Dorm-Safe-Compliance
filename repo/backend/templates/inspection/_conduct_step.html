@@ -1,0 +1,37 @@
+<div id="item-{{ item.id }}" class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+    <div class="flex items-center justify-between mb-3">
+        <div>
+            <h3 class="font-semibold text-gray-900">{{ item.name }}</h3>
+            {% if item.description %}
+            <p class="text-sm text-gray-500 mt-0.5">{{ item.description }}</p>
+            {% endif %}
+        </div>
+        <span class="text-sm font-medium text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full">
+            Weight: {{ item.weight }}
+        </span>
+    </div>
+
+    <form hx-post="{{ url_for('inspection.score_item', record_id=record_id, item_id=item.id) }}"
+          hx-target="#item-{{ item.id }}"
+          hx-swap="outerHTML"
+          class="flex items-end gap-4">
+        <div class="flex-1">
+            <label class="form-label">Score</label>
+            <select name="score" class="form-select">
+                <option value="0" {% if result and result.score == 0 %}selected{% endif %}>0 — Fail</option>
+                <option value="0.5" {% if result and result.score == 0.5 %}selected{% endif %}>0.5 — Partial</option>
+                <option value="1" {% if result and result.score == 1.0 %}selected{% endif %}>1 — Pass</option>
+            </select>
+        </div>
+        <div class="flex-1">
+            <label class="form-label">Notes</label>
+            <input type="text" name="notes" class="form-input" value="{{ result.notes if result and result.notes else '' }}">
+        </div>
+        <button type="submit" class="px-4 py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition">
+            Save
+        </button>
+    </form>
+    {% if result %}
+    <div class="mt-2 text-xs text-green-600">Scored: {{ result.score }}</div>
+    {% endif %}
+</div>

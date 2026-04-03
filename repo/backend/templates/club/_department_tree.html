@@ -1,0 +1,81 @@
+<!-- HTMX partial: department tree -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <div class="px-6 py-4 border-b border-gray-200">
+        <h3 class="text-sm font-semibold text-gray-900">Department Hierarchy</h3>
+    </div>
+
+    <!-- Add department form -->
+    {% if has_permission('club.update') %}
+    <div class="px-6 py-4 bg-gray-50 border-b border-gray-200">
+        <form hx-post="{{ url_for('club.add_department', id=club.id) }}"
+              hx-target="#departments-panel"
+              hx-swap="innerHTML"
+              class="flex items-end gap-3">
+            <div class="flex-1">
+                <label class="block text-xs font-medium text-gray-600 mb-1">Department Name</label>
+                <input type="text" name="name" required placeholder="e.g., Marketing"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+            </div>
+            <div class="w-48">
+                <label class="block text-xs font-medium text-gray-600 mb-1">Parent</label>
+                <select name="parent_id"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                    <option value="">None (top-level)</option>
+                    {% macro dept_options(nodes, indent) %}
+                        {% for node in nodes %}
+                        <option value="{{ node.dept.id }}">{{ '— ' * indent }}{{ node.dept.name }}</option>
+                        {{ dept_options(node.children, indent + 1) }}
+                        {% endfor %}
+                    {% endmacro %}
+                    {{ dept_options(departments, 0) }}
+                </select>
+            </div>
+            <button type="submit"
+                    class="px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors whitespace-nowrap">
+                Add
+            </button>
+        </form>
+    </div>
+    {% endif %}
+
+    <!-- Tree display -->
+    <div class="p-6">
+        {% macro render_tree(nodes, depth) %}
+        <ul class="{{ 'ml-6 border-l border-gray-200' if depth > 0 else '' }}">
+            {% for node in nodes %}
+            <li class="{{ 'pl-4' if depth > 0 else '' }} py-1.5">
+                <div class="flex items-center gap-2 group">
+                    {% if node.children %}
+                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                    </svg>
+                    {% else %}
+                    <span class="w-4 h-4 flex items-center justify-center">
+                        <span class="w-1.5 h-1.5 rounded-full bg-gray-300"></span>
+                    </span>
+                    {% endif %}
+                    <span class="text-sm text-gray-800 font-medium">{{ node.dept.name }}</span>
+                    <span class="text-xs text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                        ID: {{ node.dept.id[:8] }}
+                    </span>
+                </div>
+                {% if node.children %}
+                {{ render_tree(node.children, depth + 1) }}
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        {% endmacro %}
+
+        {% if departments %}
+        {{ render_tree(departments, 0) }}
+        {% else %}
+        <div class="text-center py-8">
+            <svg class="mx-auto h-10 w-10 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+            </svg>
+            <p class="mt-2 text-sm text-gray-400">No departments created yet.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>

@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Edit' if user else 'New' }} User{% endblock %}
+{% block content %}
+<div class="max-w-2xl">
+    <h1 class="text-2xl font-bold text-gray-900 mb-6">{{ 'Edit' if user else 'New' }} User</h1>
+    <div id="form-errors"></div>
+    <form hx-post="{{ url_for('admin.user_update', user_id=user.id) if user else url_for('admin.user_create') }}"
+          hx-target="#form-errors" hx-swap="innerHTML"
+          class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-4">
+        <div class="grid grid-cols-2 gap-4">
+            <div class="form-group">
+                <label class="form-label">Username</label>
+                <input type="text" name="username" class="form-input" value="{{ user.username if user else '' }}" required {% if user %}readonly{% endif %}>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Display Name</label>
+                <input type="text" name="display_name" class="form-input" value="{{ user.display_name if user else '' }}" required>
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Email</label>
+            <input type="email" name="email" class="form-input" value="{{ user.email if user else '' }}">
+        </div>
+        {% if not user %}
+        <div class="form-group">
+            <label class="form-label">Password</label>
+            <input type="password" name="password" class="form-input" required>
+            <p class="text-xs text-gray-400 mt-1">Min 12 chars, upper + lower + number + symbol</p>
+        </div>
+        {% endif %}
+        <div class="form-group">
+            <label class="form-label">Department</label>
+            <select name="department_id" class="form-select">
+                <option value="">None</option>
+                {% for dept in departments|default([]) %}
+                <option value="{{ dept.id }}" {% if user and user.department_id == dept.id %}selected{% endif %}>{{ dept.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Roles</label>
+            <div class="space-y-2">
+                {% for role in all_roles|default([]) %}
+                <label class="flex items-center gap-2">
+                    <input type="checkbox" name="roles" value="{{ role.id }}"
+                           {% if user and role in user.roles %}checked{% endif %} class="rounded border-gray-300 text-indigo-600">
+                    <span class="text-sm">{{ role.name }}</span>
+                </label>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="flex gap-3 pt-4">
+            <button type="submit" class="px-6 py-2.5 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition">{{ 'Update' if user else 'Create' }}</button>
+            <a href="{{ url_for('admin.users_list') }}" class="px-6 py-2.5 bg-gray-200 text-gray-700 rounded-lg font-medium hover:bg-gray-300 transition">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

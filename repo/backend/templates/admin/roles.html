@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Roles{% endblock %}
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <h1 class="text-2xl font-bold text-gray-900">Roles</h1>
+    {% if has_permission('admin.roles.manage') %}
+    <a href="{{ url_for('admin.role_create') }}" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm hover:bg-indigo-700 transition">New Role</a>
+    {% endif %}
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    {% for role in roles|default([]) %}
+    <div class="bg-white p-5 rounded-xl border border-gray-200 hover:shadow-md transition">
+        <div class="flex items-center justify-between mb-2">
+            <h3 class="font-semibold text-gray-900">{{ role.name }}</h3>
+            {% if role.is_system %}<span class="badge badge-gray text-xs">System</span>{% endif %}
+        </div>
+        <p class="text-sm text-gray-500 mb-3">{{ role.description or '—' }}</p>
+        <div class="text-sm text-gray-400 mb-3">{{ role.permissions|length }} permissions</div>
+        <a href="{{ url_for('admin.role_detail', role_id=role.id) }}" class="text-sm text-indigo-600 hover:text-indigo-800">Manage</a>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

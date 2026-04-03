@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+{% block title %}Risk Events{% endblock %}
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900">Risk Events</h1>
+        <p class="text-gray-500 mt-1">Track and manage reported risk events.</p>
+    </div>
+    <a href="{{ url_for('risk.event_create') }}"
+       class="inline-flex items-center px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors">
+        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+        </svg>
+        Report Event
+    </a>
+</div>
+
+<!-- Filters -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-6">
+    <form method="GET" class="flex flex-wrap gap-4 items-end">
+        <div class="flex-1 min-w-[200px]">
+            <label class="block text-xs font-medium text-gray-500 mb-1">Search</label>
+            <input type="text" name="search" value="{{ search or '' }}"
+                   placeholder="Search events..."
+                   class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+        </div>
+        <div class="w-48">
+            <label class="block text-xs font-medium text-gray-500 mb-1">Severity</label>
+            <select name="severity"
+                    class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                <option value="">All Severities</option>
+                {% for s in ['low', 'medium', 'high', 'critical'] %}
+                <option value="{{ s }}" {{ 'selected' if severity == s }}>{{ s|title }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit"
+                class="px-4 py-2 bg-gray-100 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-200 transition-colors">
+            Filter
+        </button>
+    </form>
+</div>
+
+<!-- Events Table -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <table class="w-full text-sm">
+        <thead class="bg-gray-50 border-b border-gray-200">
+            <tr>
+                <th class="text-left px-6 py-3 font-medium text-gray-500">Title</th>
+                <th class="text-left px-6 py-3 font-medium text-gray-500">Severity</th>
+                <th class="text-left px-6 py-3 font-medium text-gray-500">Location</th>
+                <th class="text-left px-6 py-3 font-medium text-gray-500">Reported By</th>
+                <th class="text-left px-6 py-3 font-medium text-gray-500">Date</th>
+                <th class="text-left px-6 py-3 font-medium text-gray-500">Cases</th>
+                <th class="px-6 py-3"></th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+            {% for event in events %}
+            <tr class="hover:bg-gray-50 transition-colors">
+                <td class="px-6 py-4">
+                    <a href="{{ url_for('risk.event_detail', event_id=event.id) }}"
+                       class="font-medium text-indigo-600 hover:text-indigo-800">
+                        {{ event.title }}
+                    </a>
+                </td>
+                <td class="px-6 py-4">
+                    {% set sev_colors = {'critical': 'bg-red-100 text-red-800', 'high': 'bg-orange-100 text-orange-800', 'medium': 'bg-yellow-100 text-yellow-800', 'low': 'bg-green-100 text-green-800'} %}
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ sev_colors.get(event.severity, 'bg-gray-100 text-gray-800') }}">
+                        {{ event.severity|title }}
+                    </span>
+                </td>
+                <td class="px-6 py-4 text-gray-600">{{ event.location or '—' }}</td>
+                <td class="px-6 py-4 text-gray-600">{{ event.reporter.display_name if event.reporter else '—' }}</td>
+                <td class="px-6 py-4 text-gray-500">{{ event.reported_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                <td class="px-6 py-4 text-gray-600">{{ event.cases.count() }}</td>
+                <td class="px-6 py-4 text-right">
+                    <a href="{{ url_for('risk.event_detail', event_id=event.id) }}"
+                       class="text-gray-400 hover:text-gray-600">
+                        <svg class="w-5 h-5 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                        </svg>
+                    </a>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="7" class="px-6 py-12 text-center text-gray-400">
+                    No risk events found.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% if pagination %}
+<div class="mt-6">
+    {% include 'components/_pagination.html' %}
+</div>
+{% endif %}
+{% endblock %}

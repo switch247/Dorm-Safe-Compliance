@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block title %}CSV Import{% endblock %}
+{% block content %}
+<div class="max-w-3xl">
+    <h1 class="text-2xl font-bold text-gray-900 mb-6">CSV Import</h1>
+
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+        <form hx-post="{{ url_for('import_data.preview') }}" hx-target="#preview-area" hx-swap="innerHTML"
+              hx-encoding="multipart/form-data" hx-indicator="#upload-spinner">
+
+            <div class="grid grid-cols-2 gap-4 mb-4">
+                <div class="form-group">
+                    <label class="form-label">Entity Type</label>
+                    <select name="entity_type" class="form-select" required>
+                        <option value="">Select type...</option>
+                        <option value="members">Members</option>
+                        <option value="clubs">Clubs</option>
+                        <option value="rooms">Rooms</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">CSV File</label>
+                    <input type="file" name="file" accept=".csv" required
+                           class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+                </div>
+            </div>
+
+            <button type="submit" class="px-6 py-2.5 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition">
+                <span class="htmx-indicator" id="upload-spinner">
+                    <svg class="animate-spin inline h-4 w-4 mr-2" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                </span>
+                Upload & Preview
+            </button>
+        </form>
+    </div>
+
+    <div class="mt-6 bg-gray-50 p-4 rounded-lg text-sm text-gray-600">
+        <h3 class="font-semibold mb-2">Expected CSV Headers</h3>
+        <ul class="space-y-1">
+            <li><strong>Members:</strong> name, student_id, phone, emergency_contact, email</li>
+            <li><strong>Clubs:</strong> name, description, founded_date, status</li>
+            <li><strong>Rooms:</strong> building_code, floor_number, room_number, capacity, room_type</li>
+        </ul>
+        <p class="mt-2">Sample files are available in <code>backend/sample_data/</code></p>
+    </div>
+
+    <div id="preview-area" class="mt-6"></div>
+</div>
+{% endblock %}

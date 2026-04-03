@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Edit' if template else 'Create' }} Template{% endblock %}
+{% block content %}
+<div class="mb-6">
+    <nav class="flex items-center text-sm text-gray-500 mb-4">
+        <a href="{{ url_for('inspection.templates_list') }}" class="hover:text-indigo-600">Templates</a>
+        <svg class="w-4 h-4 mx-2 text-gray-300" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/>
+        </svg>
+        <span class="text-gray-900 font-medium">{{ 'Edit' if template else 'New Template' }}</span>
+    </nav>
+    <h1 class="text-2xl font-bold text-gray-900">{{ 'Edit Template' if template else 'Create Template' }}</h1>
+</div>
+
+<div class="max-w-2xl">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <form method="POST"
+              action="{{ url_for('inspection.template_create') }}"
+              hx-post="{{ url_for('inspection.template_create') }}"
+              hx-target="#flash-container"
+              hx-swap="innerHTML">
+
+            <div id="form-errors"></div>
+
+            <div class="space-y-5">
+                <!-- Name -->
+                <div>
+                    <label for="name" class="block text-sm font-medium text-gray-700 mb-1">
+                        Template Name <span class="text-red-500">*</span>
+                    </label>
+                    <input type="text" name="name" id="name"
+                           value="{{ template.name if template else '' }}"
+                           required
+                           class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
+                           placeholder="e.g., Weekly Room Hygiene Check">
+                </div>
+
+                <!-- Description -->
+                <div>
+                    <label for="description" class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                    <textarea name="description" id="description" rows="3"
+                              class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
+                              placeholder="Brief description of what this template covers...">{{ template.description if template else '' }}</textarea>
+                </div>
+
+                <!-- Category -->
+                <div>
+                    <label for="category" class="block text-sm font-medium text-gray-700 mb-1">Category</label>
+                    <select name="category" id="category"
+                            class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+                        {% set cat = template.category if template else 'hygiene' %}
+                        <option value="hygiene" {% if cat == 'hygiene' %}selected{% endif %}>Hygiene</option>
+                        <option value="safety" {% if cat == 'safety' %}selected{% endif %}>Safety</option>
+                        <option value="maintenance" {% if cat == 'maintenance' %}selected{% endif %}>Maintenance</option>
+                        <option value="general" {% if cat == 'general' %}selected{% endif %}>General</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <!-- Pass Threshold -->
+                    <div>
+                        <label for="pass_threshold" class="block text-sm font-medium text-gray-700 mb-1">
+                            Pass Threshold (%)
+                        </label>
+                        <input type="number" name="pass_threshold" id="pass_threshold"
+                               value="{{ template.pass_threshold if template else 85 }}"
+                               min="0" max="100"
+                               class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+                        <p class="mt-1 text-xs text-gray-400">Score required to pass inspection</p>
+                    </div>
+
+                    <!-- Remediation Window -->
+                    <div>
+                        <label for="remediation_window_hours" class="block text-sm font-medium text-gray-700 mb-1">
+                            Remediation Window (hrs)
+                        </label>
+                        <input type="number" name="remediation_window_hours" id="remediation_window_hours"
+                               value="{{ template.remediation_window_hours if template else 72 }}"
+                               min="1"
+                               class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+                        <p class="mt-1 text-xs text-gray-400">Hours allowed for remediation</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="mt-8 flex items-center justify-end gap-3 pt-5 border-t border-gray-200">
+                <a href="{{ url_for('inspection.templates_list') }}"
+                   class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+                    Cancel
+                </a>
+                <button type="submit"
+                        class="px-5 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors shadow-sm">
+                    {{ 'Update Template' if template else 'Create Template' }}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

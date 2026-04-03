@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <h1 class="text-2xl font-bold text-gray-900">Users</h1>
+    {% if has_permission('admin.users.create') %}
+    <a href="{{ url_for('admin.user_create') }}" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm hover:bg-indigo-700 transition">New User</a>
+    {% endif %}
+</div>
+<div class="bg-white rounded-xl border border-gray-200 shadow-sm">
+    <table class="data-table">
+        <thead>
+            <tr><th>Username</th><th>Name</th><th>Email</th><th>Roles</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+            {% for user in users|default([]) %}
+            <tr>
+                <td class="font-mono">{{ user.username }}</td>
+                <td>{{ user.display_name }}</td>
+                <td>{{ user.email or '—' }}</td>
+                <td>{% for role in user.roles %}<span class="badge badge-info mr-1">{{ role.name }}</span>{% endfor %}</td>
+                <td>
+                    {% if user.is_locked %}<span class="badge badge-danger">Locked</span>
+                    {% elif not user.is_active %}<span class="badge badge-gray">Inactive</span>
+                    {% else %}<span class="badge badge-success">Active</span>{% endif %}
+                </td>
+                <td>
+                    <a href="{{ url_for('admin.user_detail', user_id=user.id) }}" class="text-sm text-indigo-600 hover:text-indigo-800">View</a>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="text-center text-gray-400 py-8">No users found</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% if pagination %}{% include 'components/_pagination.html' %}{% endif %}
+{% endblock %}

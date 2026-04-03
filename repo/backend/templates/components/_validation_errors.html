@@ -1,0 +1,21 @@
+<div class="validation-errors" id="validation-errors">
+    {% if errors is mapping %}
+    <ul class="error-list">
+        {% for field, messages in errors.items() %}
+            {% if messages is string %}
+            <li><strong>{{ field|replace('_', ' ')|title }}:</strong> {{ messages }}</li>
+            {% else %}
+            {% for msg in messages %}
+            <li><strong>{{ field|replace('_', ' ')|title }}:</strong> {{ msg }}</li>
+            {% endfor %}
+            {% endif %}
+        {% endfor %}
+    </ul>
+    {% elif errors is iterable and errors is not string %}
+    <ul class="error-list">
+        {% for error in errors %}
+        <li>{{ error }}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</div>

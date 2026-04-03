@@ -1,0 +1,20 @@
+<div class="modal-overlay" id="confirm-modal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>{{ title|default('Confirm Action') }}</h3>
+            <button class="modal-close" onclick="document.getElementById('confirm-modal').remove()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <p>{{ message }}</p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="document.getElementById('confirm-modal').remove()">Cancel</button>
+            <button class="btn btn-danger"
+                    hx-{{ method|default('post') }}="{{ action_url }}"
+                    hx-target="{{ target|default('#main-content') }}"
+                    hx-swap="{{ swap|default('innerHTML') }}">
+                {{ confirm_text|default('Confirm') }}
+            </button>
+        </div>
+    </div>
+</div>

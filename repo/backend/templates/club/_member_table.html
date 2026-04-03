@@ -1,0 +1,84 @@
+<!-- HTMX partial: club member table -->
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-gray-900">Club Members</h3>
+        <span class="text-xs text-gray-500">{{ memberships|length }} shown</span>
+    </div>
+    <table class="min-w-full divide-y divide-gray-200">
+        <thead class="bg-gray-50">
+            <tr>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Member</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Student ID</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Department</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Position</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Joined</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-200">
+            {% for ms in memberships %}
+            <tr class="hover:bg-gray-50 transition-colors">
+                <td class="px-6 py-3">
+                    <a href="{{ url_for('member.detail', id=ms.member_id) }}"
+                       class="text-sm font-medium text-indigo-600 hover:text-indigo-800">
+                        {{ ms.member.user.display_name if ms.member and ms.member.user else 'Unknown' }}
+                    </a>
+                </td>
+                <td class="px-6 py-3 text-sm text-gray-500">
+                    {{ ms.member.student_id if ms.member and ms.member.student_id else '—' }}
+                </td>
+                <td class="px-6 py-3 text-sm text-gray-500">
+                    {{ ms.club_department.name if ms.club_department else '—' }}
+                </td>
+                <td class="px-6 py-3 text-sm text-gray-500">
+                    {{ ms.club_position.name if ms.club_position else '—' }}
+                </td>
+                <td class="px-6 py-3">
+                    {% if ms.status == 'active' %}
+                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-700">Active</span>
+                    {% elif ms.status == 'inactive' %}
+                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600">Inactive</span>
+                    {% else %}
+                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-700">Expelled</span>
+                    {% endif %}
+                </td>
+                <td class="px-6 py-3 text-sm text-gray-500">
+                    {{ ms.joined_date.strftime('%Y-%m-%d') if ms.joined_date else '—' }}
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="6" class="px-6 py-8 text-center text-sm text-gray-400">
+                    No members in this club yet.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% if members_pagination is defined and members_pagination.pages > 1 %}
+<nav class="mt-4 flex items-center justify-center gap-1">
+    {% if members_pagination.has_prev %}
+    <button hx-get="{{ url_for('club.members_table', id=club.id, page=members_pagination.prev_num) }}"
+            hx-target="#members-panel"
+            class="px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50">Prev</button>
+    {% endif %}
+    {% for page_num in members_pagination.iter_pages() %}
+        {% if page_num is none %}
+        <span class="px-2 text-gray-400">...</span>
+        {% elif page_num == members_pagination.page %}
+        <span class="px-3 py-1.5 text-sm bg-indigo-600 text-white rounded-lg">{{ page_num }}</span>
+        {% else %}
+        <button hx-get="{{ url_for('club.members_table', id=club.id, page=page_num) }}"
+                hx-target="#members-panel"
+                class="px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50">{{ page_num }}</button>
+        {% endif %}
+    {% endfor %}
+    {% if members_pagination.has_next %}
+    <button hx-get="{{ url_for('club.members_table', id=club.id, page=members_pagination.next_num) }}"
+            hx-target="#members-panel"
+            class="px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50">Next</button>
+    {% endif %}
+</nav>
+{% endif %}

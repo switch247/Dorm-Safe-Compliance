@@ -1,0 +1,16 @@
+<div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4 min-w-[200px]">
+    <div class="text-sm text-gray-500 mb-1">Current Score</div>
+    <div class="text-3xl font-bold {% if total_score is defined and total_score >= threshold|default(85) %}text-green-600{% else %}text-red-600{% endif %}">
+        {{ '%.1f'|format(total_score|default(0)) }}
+    </div>
+    <div class="score-meter mt-2">
+        <div class="score-fill {% if total_score is defined and total_score >= threshold|default(85) %}score-pass{% else %}score-fail{% endif %}"
+             style="width: {{ [total_score|default(0), 100]|min }}%"></div>
+    </div>
+    <div class="text-xs text-gray-400 mt-1">Threshold: {{ threshold|default(85) }}</div>
+    {% if total_score is defined %}
+    <div class="mt-1 text-sm font-medium {% if total_score >= threshold|default(85) %}text-green-600{% else %}text-red-600{% endif %}">
+        {% if total_score >= threshold|default(85) %}PASS{% else %}FAIL{% endif %}
+    </div>
+    {% endif %}
+</div>

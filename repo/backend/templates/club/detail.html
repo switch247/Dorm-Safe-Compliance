@@ -1,0 +1,173 @@
+{% extends 'base.html' %}
+{% block title %}{{ club.name }}{% endblock %}
+{% block content %}
+<div class="mb-6">
+    <div class="flex items-center gap-2 text-sm text-gray-500 mb-2">
+        <a href="{{ url_for('club.list') }}" class="hover:text-indigo-600">Clubs</a>
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        <span class="text-gray-900">{{ club.name }}</span>
+    </div>
+    <div class="flex items-center justify-between">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">{{ club.name }}</h1>
+            <div class="flex items-center gap-3 mt-1">
+                {% if club.status == 'active' %}
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Active</span>
+                {% elif club.status == 'suspended' %}
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">Suspended</span>
+                {% else %}
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600">Dissolved</span>
+                {% endif %}
+                {% if club.founded_date %}
+                <span class="text-sm text-gray-500">Founded {{ club.founded_date.strftime('%B %d, %Y') }}</span>
+                {% endif %}
+            </div>
+        </div>
+        {% if has_permission('club.update') %}
+        <button onclick="document.getElementById('edit-modal').classList.remove('hidden')"
+                class="px-4 py-2 bg-white text-gray-700 text-sm font-medium rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors">
+            Edit Club
+        </button>
+        {% endif %}
+    </div>
+</div>
+
+{% if club.description %}
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6">
+    <p class="text-sm text-gray-600">{{ club.description }}</p>
+</div>
+{% endif %}
+
+<!-- Info cards -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        <div class="text-sm font-medium text-gray-500">Advisor</div>
+        <div class="text-lg font-semibold text-gray-900 mt-1">{{ club.advisor.display_name if club.advisor else 'Not assigned' }}</div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        <div class="text-sm font-medium text-gray-500">Active Members</div>
+        <div class="text-lg font-semibold text-gray-900 mt-1">{{ memberships|selectattr('status', 'eq', 'active')|list|length }}</div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+        <div class="text-sm font-medium text-gray-500">Tags</div>
+        <div class="flex flex-wrap gap-1.5 mt-2">
+            {% for tag in tags %}
+            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-indigo-50 text-indigo-700">{{ tag.tag_name }}</span>
+            {% else %}
+            <span class="text-sm text-gray-400">No tags</span>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- Tabs -->
+<div class="mb-6" x-data="{ tab: 'members' }">
+    <div class="border-b border-gray-200">
+        <nav class="flex -mb-px gap-6">
+            <button @click="tab = 'members'" :class="tab === 'members' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                    class="py-3 px-1 text-sm font-medium border-b-2 transition-colors">
+                Members
+            </button>
+            <button @click="tab = 'departments'" :class="tab === 'departments' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                    class="py-3 px-1 text-sm font-medium border-b-2 transition-colors"
+                    hx-get="{{ url_for('club.departments', id=club.id) }}"
+                    hx-target="#departments-panel"
+                    hx-trigger="click once">
+                Departments
+            </button>
+            <button @click="tab = 'blacklist'" :class="tab === 'blacklist' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                    class="py-3 px-1 text-sm font-medium border-b-2 transition-colors"
+                    hx-get="{{ url_for('club.blacklist', id=club.id) }}"
+                    hx-target="#blacklist-panel"
+                    hx-trigger="click once">
+                Blacklist
+            </button>
+        </nav>
+    </div>
+
+    <!-- Members tab -->
+    <div x-show="tab === 'members'" class="mt-6">
+        <div id="members-panel"
+             hx-get="{{ url_for('club.members_table', id=club.id) }}"
+             hx-trigger="load"
+             hx-target="#members-panel">
+            {% include 'club/_member_table.html' %}
+        </div>
+    </div>
+
+    <!-- Departments tab -->
+    <div x-show="tab === 'departments'" class="mt-6">
+        <div id="departments-panel">
+            {% include 'club/_department_tree.html' %}
+        </div>
+    </div>
+
+    <!-- Blacklist tab -->
+    <div x-show="tab === 'blacklist'" class="mt-6">
+        <div id="blacklist-panel">
+            {% include 'club/_blacklist_panel.html' %}
+        </div>
+    </div>
+</div>
+
+<!-- Edit modal -->
+{% if has_permission('club.update') %}
+<div id="edit-modal" class="hidden fixed inset-0 z-50 overflow-y-auto">
+    <div class="flex items-center justify-center min-h-screen px-4">
+        <div class="fixed inset-0 bg-black bg-opacity-30" onclick="document.getElementById('edit-modal').classList.add('hidden')"></div>
+        <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full relative z-10 p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-semibold text-gray-900">Edit Club</h2>
+                <button onclick="document.getElementById('edit-modal').classList.add('hidden')"
+                        class="text-gray-400 hover:text-gray-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <form method="POST" action="{{ url_for('club.update', id=club.id) }}" hx-post="{{ url_for('club.update', id=club.id) }}">
+                <div id="edit-errors"></div>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Name</label>
+                        <input type="text" name="name" value="{{ club.name }}" required
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                        <textarea name="description" rows="3"
+                                  class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">{{ club.description or '' }}</textarea>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Founded Date</label>
+                            <input type="date" name="founded_date" value="{{ club.founded_date.strftime('%Y-%m-%d') if club.founded_date else '' }}"
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                            <select name="status"
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                <option value="active" {% if club.status == 'active' %}selected{% endif %}>Active</option>
+                                <option value="suspended" {% if club.status == 'suspended' %}selected{% endif %}>Suspended</option>
+                                <option value="dissolved" {% if club.status == 'dissolved' %}selected{% endif %}>Dissolved</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-6 flex justify-end gap-3">
+                    <button type="button" onclick="document.getElementById('edit-modal').classList.add('hidden')"
+                            class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50">
+                        Cancel
+                    </button>
+                    <button type="submit"
+                            class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700">
+                        Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+{% endblock %}

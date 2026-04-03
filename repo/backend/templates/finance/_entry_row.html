@@ -1,0 +1,7 @@
+<tr id="entry-{{ entry.id }}">
+    <td>{{ entry.posted_at.strftime('%Y-%m-%d %H:%M') }}</td>
+    <td><span class="badge {% if entry.entry_type == 'charge' %}badge-info{% elif entry.entry_type == 'payment' %}badge-success{% elif entry.entry_type == 'reversal' %}badge-danger{% else %}badge-warning{% endif %}">{{ entry.entry_type }}</span></td>
+    <td class="font-mono">{{ '%.2f'|format(entry.amount) }}</td>
+    <td>{{ entry.description or '—' }}</td>
+    <td>{{ entry.poster.display_name if entry.poster else '—' }}</td>
+</tr>

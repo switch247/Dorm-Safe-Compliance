@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block title %}Audit Log{% endblock %}
+{% block content %}
+<div class="mb-6">
+    <h1 class="text-2xl font-bold text-gray-900">Audit Log</h1>
+</div>
+
+<div class="bg-white rounded-xl border border-gray-200 shadow-sm">
+    <div class="px-6 py-3 border-b border-gray-100 flex gap-3">
+        <input type="text" name="search" placeholder="Filter by action..."
+               hx-get="{{ url_for('admin.audit_log') }}" hx-target="#audit-tbody" hx-swap="innerHTML"
+               hx-trigger="keyup changed delay:300ms" hx-include="[name='search']"
+               class="form-input w-64">
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr><th>Time</th><th>User</th><th>Action</th><th>Resource</th><th>Details</th><th>IP</th></tr>
+        </thead>
+        <tbody id="audit-tbody">
+            {% for entry in entries|default([]) %}
+            <tr>
+                <td class="text-xs text-gray-500 whitespace-nowrap">{{ entry.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                <td>{{ entry.user.display_name if entry.user else 'System' }}</td>
+                <td><span class="badge badge-info">{{ entry.action }}</span></td>
+                <td class="text-xs text-gray-500">{{ entry.resource_type }}{% if entry.resource_id %}:{{ entry.resource_id[:8] }}{% endif %}</td>
+                <td class="text-sm max-w-xs truncate">{{ entry.details or '—' }}</td>
+                <td class="text-xs text-gray-400">{{ entry.ip_address or '—' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="text-center text-gray-400 py-8">No audit entries found</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% if pagination %}{% include 'components/_pagination.html' %}{% endif %}
+{% endblock %}

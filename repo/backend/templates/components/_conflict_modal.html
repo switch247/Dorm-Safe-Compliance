@@ -1,0 +1,22 @@
+<div class="modal-overlay" id="conflict-modal">
+    <div class="modal modal-warning">
+        <div class="modal-header">
+            <h3>Conflict Detected</h3>
+            <button class="modal-close" onclick="document.getElementById('conflict-modal').remove()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="alert alert-warning">
+                <p>{{ message }}</p>
+            </div>
+            {% if existing %}
+            <div class="conflict-details">
+                <p><strong>Existing record:</strong></p>
+                <pre>{{ existing|tojson(indent=2) if existing is mapping else existing }}</pre>
+            </div>
+            {% endif %}
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="document.getElementById('conflict-modal').remove()">Dismiss</button>
+        </div>
+    </div>
+</div>

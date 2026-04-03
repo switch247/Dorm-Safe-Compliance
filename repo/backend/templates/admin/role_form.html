@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Edit' if role else 'New' }} Role{% endblock %}
+{% block content %}
+<div class="max-w-2xl">
+    <h1 class="text-2xl font-bold text-gray-900 mb-6">{{ 'Edit' if role else 'New' }} Role</h1>
+    <div id="form-errors"></div>
+    <form hx-post="{{ url_for('admin.role_create', role_id=role.id) if role else url_for('admin.role_create') }}"
+          hx-target="#form-errors" hx-swap="innerHTML"
+          class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-4">
+        <div class="form-group">
+            <label class="form-label">Name</label>
+            <input type="text" name="name" class="form-input" value="{{ role.name if role else '' }}" required>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Description</label>
+            <textarea name="description" rows="2" class="form-input">{{ role.description if role else '' }}</textarea>
+        </div>
+        <div class="flex gap-3 pt-4">
+            <button type="submit" class="px-6 py-2.5 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition">{{ 'Update' if role else 'Create' }}</button>
+            <a href="{{ url_for('admin.roles_list') }}" class="px-6 py-2.5 bg-gray-200 text-gray-700 rounded-lg font-medium hover:bg-gray-300 transition">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

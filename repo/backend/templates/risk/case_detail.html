@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block title %}Case {{ case.case_number }}{% endblock %}
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900">Case {{ case.case_number }}</h1>
+        <p class="text-gray-500">{{ case.risk_event.title }}</p>
+    </div>
+    <span class="badge {% if case.status == 'closed' %}badge-success{% elif case.status == 'action_required' %}badge-danger{% else %}badge-warning{% endif %} text-base px-4 py-1.5">
+        {{ case.status|replace('_', ' ')|title }}
+    </span>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="lg:col-span-2 space-y-6">
+        <!-- Summary -->
+        <div class="bg-white p-6 rounded-xl border border-gray-200">
+            <h2 class="font-semibold text-gray-900 mb-2">Summary</h2>
+            <p class="text-gray-700">{{ case.summary or 'No summary provided.' }}</p>
+            {% if case.resolution %}
+            <h3 class="font-semibold text-gray-900 mt-4 mb-2">Resolution</h3>
+            <p class="text-gray-700">{{ case.resolution }}</p>
+            {% endif %}
+        </div>
+
+        <!-- Timeline -->
+        <div class="bg-white p-6 rounded-xl border border-gray-200" id="case-timeline">
+            <h2 class="font-semibold text-gray-900 mb-4">Case History</h2>
+            {% include 'risk/_case_timeline.html' %}
+        </div>
+
+        <!-- Evidence -->
+        <div class="bg-white p-6 rounded-xl border border-gray-200" id="evidence-panel">
+            {% include 'risk/_evidence_panel.html' %}
+        </div>
+    </div>
+
+    <div class="space-y-6">
+        <!-- Status Transition -->
+        {% if has_permission('risk.case.transition') and case.status != 'closed' %}
+        <div class="bg-white p-6 rounded-xl border border-gray-200" id="status-transition">
+            {% include 'risk/_status_transition.html' %}
+        </div>
+        {% endif %}
+
+        <!-- Info -->
+        <div class="bg-white p-6 rounded-xl border border-gray-200 space-y-3">
+            <div>
+                <div class="text-sm text-gray-500">Assigned To</div>
+                <div class="font-medium">{{ case.assignee.display_name if case.assignee else 'Unassigned' }}</div>
+            </div>
+            <div>
+                <div class="text-sm text-gray-500">Created</div>
+                <div class="font-medium">{{ case.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+            </div>
+            {% if case.closed_at %}
+            <div>
+                <div class="text-sm text-gray-500">Closed</div>
+                <div class="font-medium">{{ case.closed_at.strftime('%Y-%m-%d %H:%M') }}</div>
+            </div>
+            {% endif %}
+            <div>
+                <div class="text-sm text-gray-500">Severity</div>
+                <span class="badge {% if case.risk_event.severity == 'critical' %}badge-danger{% elif case.risk_event.severity == 'high' %}badge-warning{% else %}badge-info{% endif %}">{{ case.risk_event.severity }}</span>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

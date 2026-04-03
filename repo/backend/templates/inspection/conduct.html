@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% block title %}Conducting Inspection{% endblock %}
+{% block content %}
+<div class="mb-6">
+    <nav class="flex items-center text-sm text-gray-500 mb-4">
+        <a href="{{ url_for('inspection.records_list') }}" class="hover:text-indigo-600">Records</a>
+        <svg class="w-4 h-4 mx-2 text-gray-300" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/>
+        </svg>
+        <span class="text-gray-900 font-medium">Conduct Inspection</span>
+    </nav>
+
+    <div class="flex items-center justify-between">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">Room Inspection</h1>
+            <p class="text-gray-500 mt-1">
+                Room <strong>{{ record.room.number if record.room else 'N/A' }}</strong>
+                {% if record.template_version and record.template_version.template %}
+                &mdash; {{ record.template_version.template.name }} v{{ record.template_version.version_number }}
+                {% endif %}
+                {% if record.is_reinspection %}
+                <span class="inline-flex items-center ml-2 px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700">
+                    Reinspection
+                </span>
+                {% endif %}
+            </p>
+        </div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Main scoring area -->
+    <div class="lg:col-span-2">
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-200 bg-gray-50">
+                <h2 class="text-sm font-semibold text-gray-700 uppercase tracking-wider">Inspection Items</h2>
+                <p class="text-xs text-gray-400 mt-1">Score each item: 0 = Fail, 0.5 = Partial, 1 = Pass</p>
+            </div>
+
+            <div class="divide-y divide-gray-100" id="scoring-items">
+                {% for item in items %}
+                {% set result = result_map.get(item.id) %}
+                <div id="step-{{ item.id }}">
+                    {% include 'inspection/_conduct_step.html' %}
+                </div>
+                {% else %}
+                <div class="px-6 py-8 text-center text-gray-400 text-sm">
+                    No items to score.
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Finalize Section -->
+        <div class="mt-6 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <h3 class="text-lg font-semibold text-gray-900 mb-3">Finalize Inspection</h3>
+            <form method="POST"
+                  action="{{ url_for('inspection.record_finalize', record_id=record.id) }}"
+                  hx-post="{{ url_for('inspection.record_finalize', record_id=record.id) }}"
+                  hx-confirm="Finalize this inspection? Scores cannot be changed afterwards.">
+                <div class="mb-4">
+                    <label for="finalize-notes" class="block text-sm font-medium text-gray-700 mb-1">
+                        Inspector Notes <span class="text-gray-400">(optional)</span>
+                    </label>
+                    <textarea name="notes" id="finalize-notes" rows="3"
+                              class="block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
+                              placeholder="Overall observations or comments..."></textarea>
+                </div>
+                <button type="submit"
+                        class="inline-flex items-center px-5 py-2.5 text-sm font-medium text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition-colors shadow-sm">
+                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                    </svg>
+                    Finalize Inspection
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Score summary sidebar -->
+    <div class="lg:col-span-1">
+        <div class="sticky top-24">
+            <div id="score-summary">
+                {% include 'inspection/_score_summary.html' %}
+            </div>
+
+            <!-- Quick reference card -->
+            <div class="mt-4 bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+                <h3 class="text-sm font-semibold text-gray-700 mb-3">Scoring Guide</h3>
+                <div class="space-y-2">
+                    <div class="flex items-center gap-2">
+                        <span class="inline-flex items-center justify-center w-8 h-6 rounded text-xs font-bold bg-red-100 text-red-700">0</span>
+                        <span class="text-sm text-gray-600">Fail - Does not meet standards</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="inline-flex items-center justify-center w-8 h-6 rounded text-xs font-bold bg-amber-100 text-amber-700">0.5</span>
+                        <span class="text-sm text-gray-600">Partial - Needs improvement</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="inline-flex items-center justify-center w-8 h-6 rounded text-xs font-bold bg-emerald-100 text-emerald-700">1</span>
+                        <span class="text-sm text-gray-600">Pass - Meets standards</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

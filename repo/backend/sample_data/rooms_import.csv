@@ -1,0 +1,11 @@
+building_code,floor_number,room_number,capacity,room_type
+NH,1,101,2,standard
+NH,1,102,2,standard
+NH,1,103,1,single
+NH,2,201,2,standard
+NH,2,202,2,standard
+NH,2,203,3,triple
+SH,1,101,2,standard
+SH,1,102,2,standard
+SH,2,201,2,standard
+SH,2,202,1,single

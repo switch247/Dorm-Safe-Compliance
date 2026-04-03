@@ -1,0 +1,24 @@
+<div class="space-y-0">
+    {% for entry in history|default([]) %}
+    <div class="timeline-entry">
+        <div class="timeline-dot {% if entry.action == 'status_changed' %}bg-indigo-600{% elif entry.action == 'created' %}bg-green-500{% else %}bg-gray-400{% endif %}"></div>
+        <div class="mb-1">
+            <span class="text-sm font-medium text-gray-900">{{ entry.action|replace('_', ' ')|title }}</span>
+            <span class="text-xs text-gray-400 ml-2">{{ entry.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+        </div>
+        {% if entry.old_status and entry.new_status %}
+        <div class="text-sm text-gray-600">
+            <span class="badge badge-gray">{{ entry.old_status|replace('_', ' ')|title }}</span>
+            <span class="mx-1 text-gray-400">&rarr;</span>
+            <span class="badge badge-info">{{ entry.new_status|replace('_', ' ')|title }}</span>
+        </div>
+        {% endif %}
+        {% if entry.comment %}
+        <p class="text-sm text-gray-600 mt-1">{{ entry.comment }}</p>
+        {% endif %}
+        <div class="text-xs text-gray-400 mt-1">by {{ entry.performer.display_name if entry.performer else 'System' }}</div>
+    </div>
+    {% else %}
+    <p class="text-sm text-gray-400">No history records.</p>
+    {% endfor %}
+</div>

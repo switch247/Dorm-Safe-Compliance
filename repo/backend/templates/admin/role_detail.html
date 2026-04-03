@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block title %}Role: {{ role.name }}{% endblock %}
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900">{{ role.name }}</h1>
+        <p class="text-gray-500">{{ role.description or '' }}</p>
+    </div>
+    {% if has_permission('admin.roles.manage') and not role.is_system %}
+    <a href="{{ url_for('admin.role_detail', role_id=role.id) }}" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm hover:bg-indigo-700">Edit</a>
+    {% endif %}
+</div>
+
+<div class="bg-white rounded-xl border border-gray-200 shadow-sm">
+    <div class="px-6 py-4 border-b border-gray-100">
+        <h2 class="font-semibold text-gray-900">Permissions</h2>
+    </div>
+    {% if has_permission('admin.roles.manage') %}
+    <form hx-post="{{ url_for('admin.role_permissions_update', role_id=role.id) }}" hx-target="#main-content" hx-swap="innerHTML">
+    {% endif %}
+    <div class="p-6">
+        {% set current_category = namespace(value='') %}
+        {% for perm in all_permissions|default([]) %}
+        {% if perm.category != current_category.value %}
+        {% if not loop.first %}</div>{% endif %}
+        <h3 class="text-sm font-semibold text-gray-500 uppercase tracking-wider mt-4 mb-2">{{ perm.category }}</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+        {% set current_category.value = perm.category %}
+        {% endif %}
+        <label class="flex items-center gap-2 p-2 rounded hover:bg-gray-50">
+            <input type="checkbox" name="permissions" value="{{ perm.id }}"
+                   {% if perm in role.permissions %}checked{% endif %}
+                   {% if not has_permission('admin.roles.manage') %}disabled{% endif %}
+                   class="rounded border-gray-300 text-indigo-600">
+            <div>
+                <span class="text-sm font-medium">{{ perm.codename }}</span>
+                <span class="text-xs text-gray-400 ml-1">{{ perm.description }}</span>
+            </div>
+        </label>
+        {% endfor %}
+        </div>
+    </div>
+    {% if has_permission('admin.roles.manage') %}
+    <div class="px-6 py-4 border-t border-gray-100">
+        <button type="submit" class="px-6 py-2.5 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition">Save Permissions</button>
+    </div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}
