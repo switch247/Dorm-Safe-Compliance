@@ -51,7 +51,7 @@
 <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mb-6">
     <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
         <h2 class="text-lg font-semibold text-gray-900">Versions</h2>
-        {% if has_permission('inspection.template.edit') %}
+        {% if has_permission('inspection.template.update') %}
         <form method="POST"
               action="{{ url_for('inspection.version_create', template_id=template.id) }}"
               hx-post="{{ url_for('inspection.version_create', template_id=template.id) }}">
@@ -87,7 +87,7 @@
                     {% endif %}
                 </div>
                 <div class="flex items-center gap-2">
-                    {% if version.status == 'draft' and has_permission('inspection.template.edit') %}
+                    {% if version.status == 'draft' and has_permission('inspection.template.update') %}
                     <form method="POST"
                           action="{{ url_for('inspection.version_publish', version_id=version.id) }}"
                           hx-post="{{ url_for('inspection.version_publish', version_id=version.id) }}"

@@ -12,6 +12,7 @@ from backend.models.risk import (
 from backend.models.base import utcnow, generate_uuid
 from backend.middleware.tenant_middleware import tenant_query
 from backend.services.audit_service import log_action
+from backend.services.encryption_service import encrypt
 from backend.logging import get_logger
 
 logger = get_logger('risk')
@@ -281,11 +282,14 @@ def upload_evidence(case_id, file, uploaded_by):
     file_path = os.path.join(upload_dir, stored_name)
     file.save(file_path)
 
+    # Encrypt sensitive evidence metadata at rest
+    encrypted_path = encrypt(file_path)
+
     attachment = EvidenceAttachment(
         tenant_id=g.tenant_id,
         case_id=case_id,
         file_name=file.filename,
-        file_path=file_path,
+        file_path=encrypted_path,
         file_size=len(file_data),
         content_type=file.content_type,
         sha256_hash=sha256,

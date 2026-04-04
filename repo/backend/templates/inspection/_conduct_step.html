@@ -11,7 +11,7 @@
         </span>
     </div>
 
-    <form hx-post="{{ url_for('inspection.score_item', record_id=record_id, item_id=item.id) }}"
+    <form hx-post="{{ url_for('inspection.score_item', record_id=record_id if record_id is defined else record.id, item_id=item.id) }}"
           hx-target="#item-{{ item.id }}"
           hx-swap="outerHTML"
           class="flex items-end gap-4">

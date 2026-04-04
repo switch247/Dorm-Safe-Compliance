@@ -7,6 +7,7 @@ qrcode[pil]==8.*
 cryptography==44.*
 marshmallow==3.*
 reportlab==4.*
+pyzipper==0.3.*
 pytest==8.*
 pytest-cov==6.*
 beautifulsoup4==4.*

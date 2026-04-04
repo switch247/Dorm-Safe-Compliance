@@ -1,16 +1,18 @@
+{% set score = total_score if total_score is defined else (summary.total_score if summary is defined and summary else (record.total_score if record is defined and record and record.total_score is not none else 0)) %}
+{% set thresh = threshold if threshold is defined else (record.template_version.template.pass_threshold if record is defined and record and record.template_version else 85) %}
 <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4 min-w-[200px]">
     <div class="text-sm text-gray-500 mb-1">Current Score</div>
-    <div class="text-3xl font-bold {% if total_score is defined and total_score >= threshold|default(85) %}text-green-600{% else %}text-red-600{% endif %}">
-        {{ '%.1f'|format(total_score|default(0)) }}
+    <div class="text-3xl font-bold {% if score >= thresh %}text-green-600{% else %}text-red-600{% endif %}">
+        {{ '%.1f'|format(score) }}
     </div>
     <div class="score-meter mt-2">
-        <div class="score-fill {% if total_score is defined and total_score >= threshold|default(85) %}score-pass{% else %}score-fail{% endif %}"
-             style="width: {{ [total_score|default(0), 100]|min }}%"></div>
+        <div class="score-fill {% if score >= thresh %}score-pass{% else %}score-fail{% endif %}"
+             style="width: {{ [score, 100]|min }}%"></div>
     </div>
-    <div class="text-xs text-gray-400 mt-1">Threshold: {{ threshold|default(85) }}</div>
-    {% if total_score is defined %}
-    <div class="mt-1 text-sm font-medium {% if total_score >= threshold|default(85) %}text-green-600{% else %}text-red-600{% endif %}">
-        {% if total_score >= threshold|default(85) %}PASS{% else %}FAIL{% endif %}
+    <div class="text-xs text-gray-400 mt-1">Threshold: {{ thresh }}</div>
+    {% if score > 0 %}
+    <div class="mt-1 text-sm font-medium {% if score >= thresh %}text-green-600{% else %}text-red-600{% endif %}">
+        {% if score >= thresh %}PASS{% else %}FAIL{% endif %}
     </div>
     {% endif %}
 </div>

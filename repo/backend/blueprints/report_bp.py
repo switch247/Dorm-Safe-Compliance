@@ -4,13 +4,16 @@ from flask import (
 )
 
 from backend.middleware.auth_middleware import login_required
+from backend.middleware.rbac_middleware import requires_permission
 from backend.middleware.tenant_middleware import tenant_query
 from backend.models.location import Building
 from backend.models.inspection import InspectionRecord
 from backend.models.risk import Case
 from backend.services.reporting_service import (
     inspection_trends_by_building, moving_average_by_building,
+    inspection_trends_by_floor, inspection_trends_by_club,
     top_deficiencies, generate_csv_data, generate_pdf_data,
+    generate_case_export_zip,
 )
 from backend.logging import get_logger
 
@@ -20,6 +23,7 @@ report_bp = Blueprint('report', __name__, url_prefix='/reports')
 
 @report_bp.route('/')
 @login_required
+@requires_permission('report.view')
 def index():
     """Report dashboard with overview cards."""
     buildings = tenant_query(Building).filter_by(is_active=True).all()
@@ -40,6 +44,7 @@ def index():
 
 @report_bp.route('/building-trends')
 @login_required
+@requires_permission('report.view')
 def building_trends():
     """Building trend chart data (full page or HTMX partial)."""
     weeks = request.args.get('weeks', 12, type=int)
@@ -77,6 +82,7 @@ def building_trends():
 
 @report_bp.route('/deficiencies')
 @login_required
+@requires_permission('report.view')
 def deficiencies():
     """Top recurring deficiencies."""
     limit = request.args.get('limit', 20, type=int)
@@ -94,8 +100,54 @@ def deficiencies():
     )
 
 
+@report_bp.route('/floor-trends')
+@login_required
+@requires_permission('report.view')
+def floor_trends():
+    """Floor-level inspection trends."""
+    building_id = request.args.get('building_id', None)
+    weeks = request.args.get('weeks', 12, type=int)
+    logger.info(f'[report][floor_trends] building_id={building_id} weeks={weeks}')
+    data = inspection_trends_by_floor(g.tenant_id, building_id=building_id, weeks=weeks)
+    buildings = tenant_query(Building).filter_by(is_active=True).all()
+    logger.info(f'[report][render] building_trends.html (floor) — data={len(data)}')
+    return render_template('reports/building_trends.html',
+                           data=data, ma_data=[], buildings=buildings,
+                           selected_building=building_id, weeks=weeks,
+                           view_mode='floor')
+
+
+@report_bp.route('/club-trends')
+@login_required
+@requires_permission('report.view')
+def club_trends():
+    """Club-affiliation inspection trends."""
+    weeks = request.args.get('weeks', 12, type=int)
+    logger.info(f'[report][club_trends] weeks={weeks}')
+    data = inspection_trends_by_club(g.tenant_id, weeks=weeks)
+    logger.info(f'[report][render] building_trends.html (club) — data={len(data)}')
+    return render_template('reports/building_trends.html',
+                           data=data, ma_data=[], buildings=[],
+                           weeks=weeks, view_mode='club')
+
+
+@report_bp.route('/export/zip')
+@login_required
+@requires_permission('report.export')
+def export_zip():
+    """Export risk cases as a password-protected ZIP."""
+    password = request.args.get('password', None)
+    logger.info(f'[report][export_zip] password_protected={bool(password)}')
+    zip_bytes = generate_case_export_zip(g.tenant_id, password=password)
+    resp = make_response(zip_bytes)
+    resp.headers['Content-Type'] = 'application/zip'
+    resp.headers['Content-Disposition'] = 'attachment; filename=dormsafe_cases_export.zip'
+    return resp
+
+
 @report_bp.route('/export/csv')
 @login_required
+@requires_permission('report.export')
 def export_csv():
     """Export report data as CSV download."""
     report_type = request.args.get('type', 'building_trends')
@@ -116,6 +168,7 @@ def export_csv():
 
 @report_bp.route('/export/pdf')
 @login_required
+@requires_permission('report.export')
 def export_pdf():
     """Export report data as a styled HTML page suitable for print/PDF."""
     report_type = request.args.get('type', 'building_trends')

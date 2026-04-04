@@ -28,7 +28,7 @@
         {% set current_category.value = perm.category %}
         {% endif %}
         <label class="flex items-center gap-2 p-2 rounded hover:bg-gray-50">
-            <input type="checkbox" name="permissions" value="{{ perm.id }}"
+            <input type="checkbox" name="permission_ids" value="{{ perm.id }}"
                    {% if perm in role.permissions %}checked{% endif %}
                    {% if not has_permission('admin.roles.manage') %}disabled{% endif %}
                    class="rounded border-gray-300 text-indigo-600">

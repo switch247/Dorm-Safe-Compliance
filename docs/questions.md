@@ -1,7 +1,3 @@
-# DormSafe — Ambiguities & Clarifying Questions
-
-Below are concise questions derived from the implementation prompt that need answers before development. Each item includes why it matters, my current understanding, and a suggested decision or solution.
-
 **Scope & Roles**
 1) Question: Tenant model — is multi-tenant support strictly isolated by DB file per tenant or schema/tenant_id in single DB?
    Context: Affects backup/restore, migrations, and tenant isolation enforcement.

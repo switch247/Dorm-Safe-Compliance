@@ -44,7 +44,7 @@ def list():
 
 @member_bp.route('/create', methods=['GET', 'POST'])
 @login_required
-@requires_permission('club.member.create')
+@requires_permission('club.member.manage')
 def create():
     if request.method == 'GET':
         users = tenant_query(User).filter_by(is_active=True).all()
@@ -118,7 +118,7 @@ def detail(id):
 
 @member_bp.route('/<id>/update', methods=['POST'])
 @login_required
-@requires_permission('club.member.update')
+@requires_permission('club.member.manage')
 def update(id):
     logger.info(f'[member][update] member_id={id}')
     member = club_service.get_member(id)
@@ -147,7 +147,7 @@ def update(id):
 
 @member_bp.route('/<id>/memberships', methods=['POST'])
 @login_required
-@requires_permission('club.member.update')
+@requires_permission('club.member.manage')
 def add_membership(id):
     logger.info(f'[member][add_membership] member_id={id}')
     member = club_service.get_member(id)
@@ -199,7 +199,7 @@ def add_membership(id):
 
 @member_bp.route('/<id>/tags', methods=['POST'])
 @login_required
-@requires_permission('club.member.update')
+@requires_permission('club.member.manage')
 def manage_tags(id):
     logger.info(f'[member][manage_tags] member_id={id}')
     member = club_service.get_member(id)

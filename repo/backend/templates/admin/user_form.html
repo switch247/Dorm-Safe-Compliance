@@ -42,7 +42,7 @@
             <div class="space-y-2">
                 {% for role in all_roles|default([]) %}
                 <label class="flex items-center gap-2">
-                    <input type="checkbox" name="roles" value="{{ role.id }}"
+                    <input type="checkbox" name="role_ids" value="{{ role.id }}"
                            {% if user and role in user.roles %}checked{% endif %} class="rounded border-gray-300 text-indigo-600">
                     <span class="text-sm">{{ role.name }}</span>
                 </label>

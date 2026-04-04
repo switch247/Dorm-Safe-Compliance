@@ -23,15 +23,13 @@ run_test_suite() {
 
     echo "--- $name (via Docker Compose) ---"
 
-    # --rm: Removes the container after the test finishes
-    # -T:  Disables pseudo-TTY (better for CI/CD logs)
     if docker-compose run --rm -T "$SERVICE_NAME" python -m pytest "$path" -v --tb=short --no-header 2>&1 | tee "$report_file"; then
         true
     fi
 
     local suite_passed=$(grep -c "PASSED" "$report_file" 2>/dev/null || echo "0")
     local suite_failed=$(grep -c "FAILED" "$report_file" 2>/dev/null || echo "0")
-    
+
     PASSED=$((PASSED + suite_passed))
     FAILED=$((FAILED + suite_failed))
     TOTAL=$((TOTAL + suite_passed + suite_failed))
@@ -42,13 +40,14 @@ run_test_suite() {
     echo ""
 }
 
-# Backend API Tests
-run_test_suite "Backend API Tests" "backend/tests/api/"
-
 # Backend Unit Tests
 run_test_suite "Backend Unit Tests" "backend/tests/unit/"
 
-run_test_suite "Backend Unit Tests" "backend/tests/e2e/"
+# Backend API Tests
+run_test_suite "Backend API Tests" "backend/tests/api/"
+
+# Backend E2E / Security Tests
+run_test_suite "Backend E2E Tests" "backend/tests/e2e/"
 
 echo "============================================="
 echo " TEST SUMMARY"

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>DormSafe Report — {{ report.title|default('Export') }}</title>
+    <style>
+        @media print { body { font-size: 10pt; } .no-print { display: none; } }
+        body { font-family: Arial, sans-serif; margin: 2rem; color: #1f2937; }
+        h1 { font-size: 1.5rem; border-bottom: 2px solid #4f46e5; padding-bottom: 0.5rem; }
+        h2 { font-size: 1.1rem; color: #4f46e5; margin-top: 1.5rem; }
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        th { background: #f3f4f6; text-align: left; padding: 0.5rem; border: 1px solid #d1d5db; font-size: 0.8rem; text-transform: uppercase; }
+        td { padding: 0.5rem; border: 1px solid #e5e7eb; font-size: 0.85rem; }
+        .summary { display: flex; gap: 2rem; margin: 1rem 0; }
+        .summary-card { padding: 0.75rem; border: 1px solid #e5e7eb; border-radius: 0.5rem; min-width: 120px; }
+        .summary-label { font-size: 0.7rem; color: #6b7280; text-transform: uppercase; }
+        .summary-value { font-size: 1.4rem; font-weight: bold; }
+        .pass { color: #059669; } .fail { color: #dc2626; }
+        .footer { margin-top: 2rem; font-size: 0.75rem; color: #9ca3af; border-top: 1px solid #e5e7eb; padding-top: 0.5rem; }
+    </style>
+</head>
+<body>
+    <h1>{{ report.title|default('DormSafe Report') }}</h1>
+    <p style="color: #6b7280; font-size: 0.85rem;">Generated: {{ report.generated_at|default('N/A') }} | Tenant: {{ report.tenant_name|default('') }}</p>
+
+    {% if report.summary %}
+    <div class="summary">
+        {% for card in report.summary %}
+        <div class="summary-card">
+            <div class="summary-label">{{ card.label }}</div>
+            <div class="summary-value {{ card.css_class|default('') }}">{{ card.value }}</div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if report.sections %}
+    {% for section in report.sections %}
+    <h2>{{ section.title }}</h2>
+    {% if section.headers and section.rows %}
+    <table>
+        <thead>
+            <tr>
+                {% for h in section.headers %}
+                <th>{{ h }}</th>
+                {% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in section.rows %}
+            <tr>
+                {% for cell in row %}
+                <td>{{ cell }}</td>
+                {% endfor %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% elif section.text %}
+    <p>{{ section.text }}</p>
+    {% endif %}
+    {% endfor %}
+    {% endif %}
+
+    <div class="footer">
+        DormSafe Compliance Suite &mdash; Confidential &mdash; Page 1
+    </div>
+
+    <div class="no-print" style="margin-top: 1rem; text-align: center;">
+        <button onclick="window.print()" style="padding: 0.5rem 2rem; background: #4f46e5; color: white; border: none; border-radius: 0.5rem; cursor: pointer;">
+            Print / Save as PDF
+        </button>
+    </div>
+</body>
+</html>

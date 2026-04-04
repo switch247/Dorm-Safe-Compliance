@@ -8,7 +8,7 @@ class InvoiceReference(TenantModel):
 
     invoice_number = db.Column(db.String(100), nullable=False)
     description = db.Column(db.String(500), nullable=True)
-    amount = db.Column(db.Float, nullable=False)
+    amount = db.Column(db.Numeric(precision=10, scale=2), nullable=False)
     currency = db.Column(db.String(3), default='USD')
     issued_date = db.Column(db.Date, nullable=False)
     due_date = db.Column(db.Date, nullable=True)
@@ -26,9 +26,12 @@ class LedgerEntry(TenantModel):
 
     invoice_id = db.Column(db.String(36), db.ForeignKey('invoice_reference.id'), nullable=True)
     entry_type = db.Column(db.String(20), nullable=False)  # charge, payment, refund, reversal
-    amount = db.Column(db.Float, nullable=False)
+    amount = db.Column(db.Numeric(precision=10, scale=2), nullable=False)
+    receipt_method = db.Column(db.String(30), nullable=True)  # cash, check, internal_transfer
     description = db.Column(db.String(500), nullable=True)
     reference_key = db.Column(db.String(200), nullable=False)  # For duplicate detection
+    is_abnormal = db.Column(db.Boolean, default=False, nullable=False)  # Flagged transactions
+    abnormal_reason = db.Column(db.String(200), nullable=True)
     posted_by = db.Column(db.String(36), db.ForeignKey('user.id'), nullable=False)
     posted_at = db.Column(db.DateTime, nullable=False)
 

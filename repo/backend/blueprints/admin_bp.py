@@ -7,7 +7,7 @@ from backend.extensions import db
 from backend.middleware.auth_middleware import login_required
 from backend.middleware.rbac_middleware import requires_permission
 from backend.middleware.tenant_middleware import tenant_query
-from backend.models.tenancy import User, UserRole, UserSession
+from backend.models.tenancy import User, UserRole, UserSession, Department
 from backend.models.system import (
     Role, Permission, RolePermission, AuditLog,
 )
@@ -17,8 +17,9 @@ from backend.services.session_service import get_user_sessions, revoke_session
 from backend.services.permission_service import simulate_permission
 from backend.services.audit_service import log_action, get_audit_log
 from backend.utils.htmx import (
-    is_htmx_request, htmx_redirect, validation_error_response,
+    is_htmx_request, htmx_redirect, validation_error_response, forbidden_response,
 )
+from backend.utils.validators import validate_password
 from backend.logging import get_logger
 
 logger = get_logger('admin_bp')
@@ -59,16 +60,19 @@ def users_list():
 
 @admin_bp.route('/users/create', methods=['GET', 'POST'])
 @login_required
+@requires_permission('admin.users.create')
 def user_create():
     if request.method == 'GET':
-        roles = tenant_query(Role).order_by(Role.name).all()
-        logger.info(f'[admin][user_create] mode=GET roles_available={len(roles)}')
-        return render_template('admin/user_form.html', roles=roles, user=None)
+        all_roles = tenant_query(Role).order_by(Role.name).all()
+        departments = tenant_query(Department).order_by(Department.name).all()
+        logger.info(f'[admin][user_create] mode=GET roles_available={len(all_roles)}')
+        return render_template('admin/user_form.html', all_roles=all_roles, departments=departments, user=None)
 
     username = request.form.get('username', '').strip()
     display_name = request.form.get('display_name', '').strip()
     email = request.form.get('email', '').strip()
     password = request.form.get('password', '').strip()
+    department_id = request.form.get('department_id', '').strip() or None
     role_ids = request.form.getlist('role_ids')
     logger.info(f'[admin][user_create] mode=POST username={username} roles={len(role_ids)}')
 
@@ -77,8 +81,11 @@ def user_create():
         errors.append('Username is required.')
     if not display_name:
         errors.append('Display name is required.')
-    if not password or len(password) < 8:
-        errors.append('Password must be at least 8 characters.')
+    if not password:
+        errors.append('Password is required.')
+    else:
+        pw_errors = validate_password(password)
+        errors.extend(pw_errors)
 
     # Check uniqueness
     if username and User.query.filter_by(username=username, is_deleted=False).first():
@@ -93,6 +100,7 @@ def user_create():
         display_name=display_name,
         email=email or None,
         password_hash=hash_password(password),
+        department_id=department_id,
         force_password_change=True,
     )
     db.session.add(user)
@@ -120,6 +128,7 @@ def user_create():
 
 @admin_bp.route('/users/<user_id>')
 @login_required
+@requires_permission('admin.users.view')
 def user_detail(user_id):
     logger.info(f'[admin][user_detail] user_id={user_id}')
     user = tenant_query(User).filter_by(id=user_id).first()
@@ -135,6 +144,7 @@ def user_detail(user_id):
 
 @admin_bp.route('/users/<user_id>/update', methods=['POST'])
 @login_required
+@requires_permission('admin.users.update')
 def user_update(user_id):
     logger.info(f'[admin][user_update] user_id={user_id}')
     user = tenant_query(User).filter_by(id=user_id).first()
@@ -176,6 +186,7 @@ def user_update(user_id):
 
 @admin_bp.route('/users/<user_id>/reset-password', methods=['POST'])
 @login_required
+@requires_permission('admin.users.reset_password')
 def user_reset_password(user_id):
     logger.info(f'[admin][reset_password] user_id={user_id}')
     user = tenant_query(User).filter_by(id=user_id).first()
@@ -201,6 +212,7 @@ def user_reset_password(user_id):
 
 @admin_bp.route('/users/<user_id>/unlock', methods=['POST'])
 @login_required
+@requires_permission('admin.users.update')
 def user_unlock(user_id):
     logger.info(f'[admin][unlock] user_id={user_id}')
     user = tenant_query(User).filter_by(id=user_id).first()
@@ -226,12 +238,41 @@ def user_unlock(user_id):
     return redirect(url_for('admin.user_detail', user_id=user.id))
 
 
+@admin_bp.route('/users/<user_id>', methods=['DELETE'])
+@login_required
+@requires_permission('admin.users.update')
+def user_delete(user_id):
+    """Admin-led user deletion (soft-delete)."""
+    logger.info(f'[admin][user_delete] user_id={user_id}')
+    user = tenant_query(User).filter_by(id=user_id).first_or_404()
+
+    if user.id == g.current_user.id:
+        return validation_error_response(['Cannot delete your own account.'])
+
+    from backend.services.session_service import revoke_all_sessions
+    revoke_all_sessions(user.id)
+    user.is_active = False
+    user.is_deleted = True
+    user.updated_at = utcnow()
+
+    log_action(g.tenant_id, g.current_user.id, 'admin.user_deleted',
+               'user', user.id, f'Deleted user: {user.username}')
+    db.session.commit()
+
+    logger.info(f'[admin][user_delete] deleted user={user.username}')
+    flash(f'User {user.username} has been deleted.', 'success')
+    if is_htmx_request():
+        return htmx_redirect(url_for('admin.users_list'))
+    return redirect(url_for('admin.users_list'))
+
+
 # ---------------------------------------------------------------------------
 # Sessions
 # ---------------------------------------------------------------------------
 
 @admin_bp.route('/users/<user_id>/sessions')
 @login_required
+@requires_permission('admin.sessions.manage')
 def user_sessions(user_id):
     logger.info(f'[admin][user_sessions] user_id={user_id}')
     user = tenant_query(User).filter_by(id=user_id).first()
@@ -247,6 +288,7 @@ def user_sessions(user_id):
 
 @admin_bp.route('/sessions/<session_id>/revoke', methods=['POST'])
 @login_required
+@requires_permission('admin.sessions.manage')
 def session_revoke(session_id):
     logger.info(f'[admin][session_revoke] session_id={session_id}')
     session = UserSession.query.filter_by(id=session_id, is_active=True).first()
@@ -279,6 +321,7 @@ def session_revoke(session_id):
 
 @admin_bp.route('/roles')
 @login_required
+@requires_permission('admin.roles.view')
 def roles_list():
     logger.info('[admin][roles_list] loading roles')
     roles = tenant_query(Role).order_by(Role.name).all()
@@ -288,6 +331,7 @@ def roles_list():
 
 @admin_bp.route('/roles/create', methods=['GET', 'POST'])
 @login_required
+@requires_permission('admin.roles.manage')
 def role_create():
     if request.method == 'GET':
         permissions = Permission.query.filter_by(is_deleted=False).order_by(
@@ -336,6 +380,7 @@ def role_create():
 
 @admin_bp.route('/roles/<role_id>')
 @login_required
+@requires_permission('admin.roles.view')
 def role_detail(role_id):
     logger.info(f'[admin][role_detail] role_id={role_id}')
     role = tenant_query(Role).filter_by(id=role_id).first()
@@ -360,6 +405,7 @@ def role_detail(role_id):
 
 @admin_bp.route('/roles/<role_id>/permissions', methods=['POST'])
 @login_required
+@requires_permission('admin.roles.manage')
 def role_permissions_update(role_id):
     logger.info(f'[admin][role_permissions_update] role_id={role_id}')
     role = tenant_query(Role).filter_by(id=role_id).first()
@@ -415,6 +461,7 @@ def permission_simulate_form():
 
 @admin_bp.route('/permissions/simulate', methods=['POST'])
 @login_required
+@requires_permission('admin.permissions.simulate')
 def permission_simulate_run():
     logger.info('[admin][permission_simulate_run] running simulation')
     user_id = request.form.get('user_id', '').strip()
@@ -430,6 +477,12 @@ def permission_simulate_run():
 
     if not user_id or not codename:
         return validation_error_response(['User and permission codename are required.'])
+
+    # Cross-tenant guard: verify target user belongs to current tenant
+    target_user = tenant_query(User).filter_by(id=user_id).first()
+    if not target_user:
+        logger.warning(f'[admin][permission_simulate_run] cross-tenant attempt or unknown user_id={user_id}')
+        return forbidden_response('Cannot simulate permissions for a user outside your organization.')
 
     logger.info(f'[admin][permission_simulate_run] user_id={user_id} codename={codename} attrs={len(resource_attrs)}')
 
@@ -453,6 +506,7 @@ def permission_simulate_run():
 
 @admin_bp.route('/audit')
 @login_required
+@requires_permission('admin.audit.view')
 def audit_log():
     page = request.args.get('page', 1, type=int)
     resource_type = request.args.get('resource_type', None)

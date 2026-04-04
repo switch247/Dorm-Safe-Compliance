@@ -111,7 +111,7 @@ def template_detail(template_id):
 
 @inspection_bp.route('/templates/<template_id>/versions', methods=['POST'])
 @login_required
-@requires_permission('inspection.template.edit')
+@requires_permission('inspection.template.update')
 def version_create(template_id):
     logger.info(f'[inspection][version_create] template_id={template_id}')
     clone = request.form.get('clone_items', 'true') == 'true'
@@ -159,7 +159,7 @@ def version_items(version_id):
 
 @inspection_bp.route('/versions/<version_id>/items', methods=['POST'])
 @login_required
-@requires_permission('inspection.template.edit')
+@requires_permission('inspection.template.update')
 def item_add(version_id):
     logger.info(f'[inspection][item_add] version_id={version_id}')
     name = request.form.get('name', '').strip()
@@ -202,7 +202,7 @@ def item_add(version_id):
 
 @inspection_bp.route('/items/<item_id>', methods=['DELETE'])
 @login_required
-@requires_permission('inspection.template.edit')
+@requires_permission('inspection.template.update')
 def item_delete(item_id):
     logger.info(f'[inspection][item_delete] item_id={item_id}')
     item = svc.get_item(item_id)
@@ -227,7 +227,7 @@ def item_delete(item_id):
 
 @inspection_bp.route('/versions/<version_id>/publish', methods=['POST'])
 @login_required
-@requires_permission('inspection.template.edit')
+@requires_permission('inspection.template.update')
 def version_publish(version_id):
     logger.info(f'[inspection][version_publish] version_id={version_id}')
     version, error = svc.publish_version(version_id, g.current_user.id)

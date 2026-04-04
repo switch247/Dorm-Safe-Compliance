@@ -87,9 +87,9 @@ def index():
 def detail(task_id):
     """Task detail with history timeline."""
     logger.info(f'[remediation][detail] task_id={task_id}')
-    task = RemediationTask.query.get_or_404(task_id)
+    task = tenant_query(RemediationTask).filter_by(id=task_id).first_or_404()
 
-    history_entries = RemediationHistory.query.filter_by(
+    history_entries = tenant_query(RemediationHistory).filter_by(
         task_id=task.id,
         is_deleted=False,
     ).order_by(RemediationHistory.created_at.desc()).all()
@@ -104,7 +104,7 @@ def detail(task_id):
 
 @remediation_bp.route('/<task_id>/status', methods=['POST'])
 @login_required
-@requires_permission('remediation.manage')
+@requires_permission('remediation.update')
 def update_task_status(task_id):
     """Update task status (HTMX endpoint)."""
     logger.info(f'[remediation][update_status] task_id={task_id}')
@@ -117,10 +117,8 @@ def update_task_status(task_id):
         db.session.commit()
     except LookupError as e:
         logger.warning(f'[remediation][status] not found: {e}')
-        if is_htmx_request():
-            return validation_error_response({'status': [str(e)]})
-        flash(str(e), 'error')
-        return redirect(url_for('remediation.index'))
+        from flask import abort
+        abort(404)
     except ValueError as e:
         logger.warning(f'[remediation][status] invalid transition: {e}')
         if is_htmx_request():
@@ -131,9 +129,8 @@ def update_task_status(task_id):
     logger.info(f'[remediation][status] task={task_id} -> {new_status} by user={user_id}')
 
     if is_htmx_request():
-        history_entries = RemediationHistory.query.filter_by(
+        history_entries = tenant_query(RemediationHistory).filter_by(
             task_id=task.id,
-            is_deleted=False,
         ).order_by(RemediationHistory.created_at.desc()).all()
 
         logger.info(f'[remediation][render] detail.html — task={task_id} status={new_status} history={len(history_entries)}')
@@ -149,11 +146,11 @@ def update_task_status(task_id):
 
 @remediation_bp.route('/<task_id>/note', methods=['POST'])
 @login_required
-@requires_permission('remediation.manage')
+@requires_permission('remediation.update')
 def add_note(task_id):
     """Add a note to a remediation task (HTMX endpoint)."""
     logger.info(f'[remediation][add_note] task_id={task_id}')
-    task = RemediationTask.query.get_or_404(task_id)
+    task = tenant_query(RemediationTask).filter_by(id=task_id).first_or_404()
     note_text = request.form.get('note', '').strip()
     user_id = g.current_user.id
 
@@ -186,9 +183,8 @@ def add_note(task_id):
     logger.info(f'[remediation][note] task={task_id} by user={user_id}')
 
     if is_htmx_request():
-        history_entries = RemediationHistory.query.filter_by(
+        history_entries = tenant_query(RemediationHistory).filter_by(
             task_id=task.id,
-            is_deleted=False,
         ).order_by(RemediationHistory.created_at.desc()).all()
 
         logger.info(f'[remediation][render] detail.html — task={task_id} history={len(history_entries)}')

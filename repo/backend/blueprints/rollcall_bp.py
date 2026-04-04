@@ -49,7 +49,7 @@ def index():
 def conduct(floor_id):
     """List occupants on a floor for roll call."""
     logger.info(f'[rollcall][conduct] floor_id={floor_id}')
-    floor = Floor.query.get_or_404(floor_id)
+    floor = tenant_query(Floor).filter_by(id=floor_id).first_or_404()
 
     rooms = tenant_query(Room).filter_by(
         floor_id=floor.id,
@@ -100,7 +100,7 @@ def conduct(floor_id):
 def submit(floor_id):
     """Submit bulk roll call for a floor."""
     logger.info(f'[rollcall][submit] floor_id={floor_id}')
-    floor = Floor.query.get_or_404(floor_id)
+    floor = tenant_query(Floor).filter_by(id=floor_id).first_or_404()
     now = utcnow()
     conductor_id = g.current_user.id
     tenant_id = g.tenant_id

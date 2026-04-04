@@ -1,8 +1,12 @@
-"""Import blueprint: CSV upload, preview, commit, history."""
-from flask import Blueprint, request, render_template, redirect, url_for, flash, g
+"""Import blueprint: CSV upload, preview, commit, history, CSV export."""
+import csv
+import io
+
+from flask import Blueprint, request, render_template, redirect, url_for, flash, g, make_response
 
 from backend.middleware.auth_middleware import login_required
 from backend.middleware.rbac_middleware import requires_permission
+from backend.middleware.tenant_middleware import tenant_query
 from backend.services import import_service
 from backend.utils.htmx import is_htmx_request, htmx_redirect, validation_error_response
 from backend.logging import get_logger
@@ -96,3 +100,66 @@ def history():
                            entity_types=list(import_service.EXPECTED_HEADERS.keys()),
                            jobs=jobs,
                            show_history=True)
+
+
+# ---------------------------------------------------------------------------
+# CSV Exports
+# ---------------------------------------------------------------------------
+
+@import_bp.route('/export-members')
+@login_required
+@requires_permission('report.export')
+def export_members():
+    """Export all members as CSV."""
+    from backend.models.club import Member
+    logger.info('[import][export_members] generating CSV')
+
+    members = tenant_query(Member).all()
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=[
+        'student_id', 'display_name', 'email', 'phone', 'emergency_contact',
+    ], extrasaction='ignore')
+    writer.writeheader()
+    for m in members:
+        writer.writerow({
+            'student_id': m.student_id or '',
+            'display_name': m.user.display_name if m.user else '',
+            'email': m.user.email if m.user else '',
+            'phone': m.phone or '',
+            'emergency_contact': m.emergency_contact or '',
+        })
+
+    logger.info(f'[import][export_members] exported {len(members)} members')
+    resp = make_response(output.getvalue())
+    resp.headers['Content-Type'] = 'text/csv; charset=utf-8'
+    resp.headers['Content-Disposition'] = 'attachment; filename=dormsafe_members.csv'
+    return resp
+
+
+@import_bp.route('/export-clubs')
+@login_required
+@requires_permission('report.export')
+def export_clubs():
+    """Export all clubs as CSV."""
+    from backend.models.club import Club
+    logger.info('[import][export_clubs] generating CSV')
+
+    clubs = tenant_query(Club).all()
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=[
+        'name', 'description', 'founded_date', 'status',
+    ], extrasaction='ignore')
+    writer.writeheader()
+    for c in clubs:
+        writer.writerow({
+            'name': c.name,
+            'description': c.description or '',
+            'founded_date': str(c.founded_date) if c.founded_date else '',
+            'status': c.status,
+        })
+
+    logger.info(f'[import][export_clubs] exported {len(clubs)} clubs')
+    resp = make_response(output.getvalue())
+    resp.headers['Content-Type'] = 'text/csv; charset=utf-8'
+    resp.headers['Content-Disposition'] = 'attachment; filename=dormsafe_clubs.csv'
+    return resp

@@ -10,7 +10,7 @@ from backend.middleware.rbac_middleware import requires_permission
 from backend.services.finance_service import (
     list_ledger_entries, get_ledger_entry, post_ledger_entry,
     reverse_entry, validate_totals,
-    list_invoices, get_invoice, create_invoice,
+    list_invoices, get_invoice, get_invoice_by_number, create_invoice,
 )
 from backend.utils.htmx import (
     is_htmx_request, htmx_redirect, validation_error_response,
@@ -64,6 +64,7 @@ def ledger():
 
 @finance_bp.route('/entry', methods=['GET', 'POST'])
 @login_required
+@requires_permission('finance.ledger.post')
 def entry_create():
     if request.method == 'GET':
         invoices = list_invoices(per_page=100).items
@@ -72,8 +73,18 @@ def entry_create():
 
     entry_type = request.form.get('entry_type', '').strip()
     amount_str = request.form.get('amount', '').strip()
-    invoice_id = request.form.get('invoice_id', '').strip() or None
+    invoice_number = request.form.get('invoice_number', '').strip() or None
+    receipt_method = request.form.get('receipt_method', '').strip() or None
     description = request.form.get('description', '').strip()
+
+    # Resolve invoice_number to invoice_id
+    invoice_id = None
+    if invoice_number:
+        inv = get_invoice_by_number(invoice_number)
+        if inv:
+            invoice_id = inv.id
+        else:
+            logger.warning(f'[finance][entry_create] invoice_number={invoice_number} not found, proceeding without link')
 
     errors = []
     if entry_type not in ('charge', 'payment', 'refund'):
@@ -101,7 +112,9 @@ def entry_create():
         amount=amount,
         posted_by=g.current_user.id,
         invoice_id=invoice_id,
+        invoice_number=invoice_number,
         description=description or None,
+        receipt_method=receipt_method,
     )
 
     if error and duplicate:
@@ -133,6 +146,7 @@ def entry_create():
 
 @finance_bp.route('/entry/<entry_id>/reverse', methods=['POST'])
 @login_required
+@requires_permission('finance.ledger.reverse')
 def entry_reverse(entry_id):
     logger.info(f'[finance][entry_reverse] entry_id={entry_id}')
     reason = request.form.get('reason', '').strip()
@@ -164,6 +178,7 @@ def entry_reverse(entry_id):
 
 @finance_bp.route('/invoices')
 @login_required
+@requires_permission('finance.invoice.view')
 def invoices_list():
     page = request.args.get('page', 1, type=int)
     status = request.args.get('status', None)
@@ -183,6 +198,7 @@ def invoices_list():
 
 @finance_bp.route('/invoices/create', methods=['GET', 'POST'])
 @login_required
+@requires_permission('finance.invoice.create')
 def invoice_create():
     if request.method == 'GET':
         logger.info('[finance][invoice_create] mode=GET rendering form')

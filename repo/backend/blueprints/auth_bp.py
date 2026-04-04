@@ -1,7 +1,9 @@
-"""Auth blueprint: login, logout, TOTP, password management."""
+"""Auth blueprint: login, logout, TOTP, password management, account deletion."""
 import io
 import base64
 from flask import Blueprint, request, render_template, redirect, url_for, flash, g, make_response
+
+from backend.extensions import db
 
 from backend.services.auth_service import (
     authenticate, verify_totp, setup_totp, enable_totp,
@@ -158,3 +160,28 @@ def change_password():
     if is_htmx_request():
         return htmx_redirect(url_for('dashboard.index'))
     return redirect(url_for('dashboard.index'))
+
+
+@auth_bp.route('/delete-account', methods=['POST'])
+@login_required
+def delete_account():
+    """Self-service account deletion. Soft-deletes user and revokes all sessions."""
+    from backend.services.session_service import revoke_all_sessions
+    from backend.services.audit_service import log_action
+
+    user = g.current_user
+    logger.info(f'[auth][delete_account] user={user.username} id={user.id}')
+
+    log_action(user.tenant_id, user.id, 'auth.account_deleted',
+               'user', user.id, f'Self-deletion by {user.username}')
+
+    revoke_all_sessions(user.id)
+    user.is_active = False
+    user.is_deleted = True
+    db.session.commit()
+
+    resp = make_response(redirect(url_for('auth.login')))
+    resp.delete_cookie('session_token')
+    flash('Your account has been deleted.', 'info')
+    logger.info(f'[auth][delete_account] completed for user={user.username}')
+    return resp

@@ -1,7 +1,15 @@
-"""Reporting service: inspection trends, deficiency rankings, CSV/PDF data generation."""
+"""Reporting service: inspection trends, deficiency rankings, CSV/PDF/ZIP data generation."""
 import csv
 import io
+import zipfile
+import json
 from datetime import timedelta
+
+try:
+    import pyzipper
+    HAS_PYZIPPER = True
+except ImportError:
+    HAS_PYZIPPER = False
 
 from sqlalchemy import func, case as sql_case, and_
 
@@ -341,22 +349,21 @@ def generate_pdf_data(tenant_id, report_type='building_trends', **kwargs):
         data = inspection_trends_by_building(tenant_id, weeks=kwargs.get('weeks', 12))
         total_inspections = sum(r['total'] for r in data)
         total_passed = sum(r['passed'] for r in data)
+        pass_rate = f'{(total_passed / total_inspections * 100):.1f}%' if total_inspections else 'N/A'
         return {
             'title': 'Inspection Trends by Building',
             'generated_at': utcnow().strftime('%Y-%m-%d %H:%M UTC'),
-            'headers': ['Building', 'Week', 'Total', 'Passed', 'Failed', 'Avg Score'],
-            'rows': [
-                [r['building_name'], r['week'], r['total'],
-                 r['passed'], r['failed'], r['avg_score']]
-                for r in data
+            'tenant_name': '',
+            'summary': [
+                {'label': 'Total Inspections', 'value': total_inspections},
+                {'label': 'Pass Rate', 'value': pass_rate, 'css_class': 'pass' if total_passed > total_inspections * 0.8 else 'fail'},
             ],
-            'summary': {
-                'total_inspections': total_inspections,
-                'pass_rate': (
-                    f'{(total_passed / total_inspections * 100):.1f}%'
-                    if total_inspections else 'N/A'
-                ),
-            },
+            'sections': [{
+                'title': 'Trends by Building',
+                'headers': ['Building', 'Week', 'Total', 'Passed', 'Failed', 'Avg Score'],
+                'rows': [[r['building_name'], r['week'], r['total'],
+                          r['passed'], r['failed'], r['avg_score']] for r in data],
+            }],
         }
 
     elif report_type == 'deficiencies':
@@ -364,20 +371,109 @@ def generate_pdf_data(tenant_id, report_type='building_trends', **kwargs):
         return {
             'title': 'Top Recurring Deficiencies',
             'generated_at': utcnow().strftime('%Y-%m-%d %H:%M UTC'),
-            'headers': ['Item Name', 'Fail Count', 'Avg Score'],
-            'rows': [
-                [r['item_name'], r['fail_count'], r['avg_score']]
-                for r in data
+            'tenant_name': '',
+            'summary': [
+                {'label': 'Deficiency Types', 'value': len(data)},
             ],
-            'summary': {
-                'total_deficiency_types': len(data),
-            },
+            'sections': [{
+                'title': 'Ranked Deficiencies',
+                'headers': ['Item Name', 'Fail Count', 'Avg Score'],
+                'rows': [[r['item_name'], r['fail_count'], r['avg_score']] for r in data],
+            }],
         }
 
     return {
         'title': 'Unknown Report',
         'generated_at': utcnow().strftime('%Y-%m-%d %H:%M UTC'),
-        'headers': [],
-        'rows': [],
-        'summary': {},
+        'sections': [],
+        'summary': [],
     }
+
+
+# ---------------------------------------------------------------------------
+# ZIP export for risk cases (password-protected)
+# ---------------------------------------------------------------------------
+
+def generate_case_export_zip(tenant_id, password=None):
+    """Export all risk cases and their history as a ZIP file.
+
+    Includes a cases.csv, a case_history.csv, and an evidence_manifest.csv.
+    Optionally password-protected using standard ZIP encryption.
+    """
+    from backend.models.risk import Case, CaseHistory, EvidenceAttachment
+
+    cases = Case.query.filter_by(tenant_id=tenant_id, is_deleted=False).all()
+    history = CaseHistory.query.filter_by(tenant_id=tenant_id, is_deleted=False).all()
+    evidence = EvidenceAttachment.query.filter_by(tenant_id=tenant_id, is_deleted=False).all()
+
+    # Build CSV content first, then write to ZIP
+    files_to_zip = {}
+
+    buf = io.BytesIO()
+
+    # Use pyzipper for AES-256 encryption when password is requested;
+    # fall back to standard zipfile (unencrypted) otherwise.
+    if password and HAS_PYZIPPER:
+        zf_ctx = pyzipper.AESZipFile(
+            buf, 'w', compression=pyzipper.ZIP_DEFLATED,
+            encryption=pyzipper.WZ_AES,
+        )
+        zf_ctx.setpassword(password.encode('utf-8'))
+    else:
+        zf_ctx = zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED)
+        if password and not HAS_PYZIPPER:
+            logger.warning('[reporting][zip] pyzipper not installed — '
+                           'ZIP will NOT be password-protected. '
+                           'Install pyzipper for AES-256 encryption.')
+
+    with zf_ctx as zf:
+
+        # cases.csv
+        cases_csv = io.StringIO()
+        w = csv.writer(cases_csv)
+        w.writerow(['case_number', 'status', 'assigned_to', 'summary', 'resolution',
+                     'created_at', 'closed_at'])
+        for c in cases:
+            w.writerow([c.case_number, c.status,
+                        c.assignee.display_name if c.assignee else '',
+                        c.summary or '', c.resolution or '',
+                        str(c.created_at), str(c.closed_at or '')])
+        zf.writestr('cases.csv', cases_csv.getvalue())
+
+        # case_history.csv
+        hist_csv = io.StringIO()
+        w = csv.writer(hist_csv)
+        w.writerow(['case_id', 'action', 'old_status', 'new_status', 'comment',
+                     'performed_by', 'created_at'])
+        for h in history:
+            w.writerow([h.case_id, h.action, h.old_status or '', h.new_status or '',
+                        h.comment or '',
+                        h.performer.display_name if h.performer else '',
+                        str(h.created_at)])
+        zf.writestr('case_history.csv', hist_csv.getvalue())
+
+        # evidence_manifest.csv
+        ev_csv = io.StringIO()
+        w = csv.writer(ev_csv)
+        w.writerow(['case_id', 'file_name', 'file_path', 'file_size',
+                     'content_type', 'sha256', 'uploaded_by', 'is_archived'])
+        for e in evidence:
+            w.writerow([e.case_id, e.file_name, e.file_path,
+                        e.file_size or '', e.content_type or '',
+                        e.sha256_hash or '',
+                        e.uploader.display_name if e.uploader else '',
+                        e.is_archived])
+        zf.writestr('evidence_manifest.csv', ev_csv.getvalue())
+
+        # metadata.json
+        zf.writestr('metadata.json', json.dumps({
+            'exported_at': utcnow().isoformat(),
+            'tenant_id': tenant_id,
+            'total_cases': len(cases),
+            'total_history': len(history),
+            'total_evidence': len(evidence),
+        }, indent=2))
+
+    logger.info(f'[reporting][zip] Exported {len(cases)} cases, '
+                f'{len(history)} history, {len(evidence)} evidence')
+    return buf.getvalue()

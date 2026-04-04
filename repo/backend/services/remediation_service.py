@@ -1,6 +1,8 @@
 """Remediation service — task lifecycle, auto-creation, and history tracking."""
 from datetime import timedelta
 
+from flask import g
+
 from backend.extensions import db
 from backend.models.remediation import RemediationTask, RemediationHistory
 from backend.models.inspection import InspectionRecord, InspectionTemplate
@@ -115,8 +117,8 @@ def update_status(task_id, new_status, user_id, note=None):
         ValueError: If the transition is invalid.
         LookupError: If the task is not found.
     """
-    task = RemediationTask.query.get(task_id)
-    if not task or task.is_deleted:
+    task = tenant_query(RemediationTask).filter_by(id=task_id).first()
+    if not task:
         raise LookupError(f'Remediation task {task_id} not found')
 
     if new_status not in VALID_STATUSES:
@@ -195,9 +197,11 @@ def add_history_entry(task_id, action, old_value, new_value, user_id,
         The new RemediationHistory entry.
     """
     if not tenant_id:
-        task = RemediationTask.query.get(task_id)
+        task = tenant_query(RemediationTask).filter_by(id=task_id).first()
         if task:
             tenant_id = task.tenant_id
+        else:
+            tenant_id = g.get('tenant_id')
 
     entry = RemediationHistory(
         tenant_id=tenant_id,

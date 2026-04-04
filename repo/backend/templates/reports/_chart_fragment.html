@@ -1,4 +1,9 @@
-{% if trends|default([]) %}
+{% set rows = data if data is defined and data else (trends if trends is defined else []) %}
+{% set ma_lookup = {} %}
+{% if ma_data is defined and ma_data %}
+{% for ma in ma_data %}{% if ma_lookup.update({(ma.building_id ~ '|' ~ ma.week): ma.moving_avg_4w}) %}{% endif %}{% endfor %}
+{% endif %}
+{% if rows %}
 <table class="data-table">
     <thead>
         <tr>
@@ -11,17 +16,18 @@
         </tr>
     </thead>
     <tbody>
-        {% for row in trends %}
+        {% for row in rows %}
+        {% set ma_val = ma_lookup.get((row.building_id ~ '|' ~ row.week), row.get('moving_avg_4w', 0) if row.get is callable else 0) %}
         <tr>
             <td class="font-medium">{{ row.building_name }}</td>
             <td>{{ row.week }}</td>
             <td>{{ '%.1f'|format(row.avg_score) }}</td>
-            <td>{{ row.count }}</td>
-            <td class="font-medium">{{ '%.1f'|format(row.moving_avg) }}</td>
+            <td>{{ row.total }}</td>
+            <td class="font-medium">{{ '%.1f'|format(ma_val) }}</td>
             <td>
                 <div class="w-20 score-meter">
-                    <div class="score-fill {% if row.moving_avg >= 85 %}score-pass{% elif row.moving_avg >= 70 %}score-warning{% else %}score-fail{% endif %}"
-                         style="width: {{ [row.moving_avg, 100]|min }}%"></div>
+                    <div class="score-fill {% if ma_val >= 85 %}score-pass{% elif ma_val >= 70 %}score-warning{% else %}score-fail{% endif %}"
+                         style="width: {{ [ma_val, 100]|min }}%"></div>
                 </div>
             </td>
         </tr>

@@ -48,6 +48,7 @@ def post_ledger_entry(
     entry_type, amount, posted_by,
     invoice_id=None, invoice_number=None,
     description=None, reference_key=None,
+    receipt_method=None,
 ):
     """Post a new ledger entry with duplicate detection.
 
@@ -86,13 +87,28 @@ def post_ledger_entry(
         if dup:
             return None, 'Duplicate entry within 24-hour window.', dup
 
+    # Flag abnormal transactions
+    is_abnormal = False
+    abnormal_reason = None
+    if amount < 0 and entry_type not in ('reversal', 'refund'):
+        is_abnormal = True
+        abnormal_reason = 'Negative amount on non-reversal entry'
+    if entry_type == 'charge' and invoice_id:
+        inv = tenant_query(InvoiceReference).filter_by(id=invoice_id).first()
+        if inv and abs(float(amount) - float(inv.amount)) > 0.01:
+            is_abnormal = True
+            abnormal_reason = f'Amount mismatch: entry={amount} invoice={inv.amount}'
+
     entry = LedgerEntry(
         tenant_id=g.tenant_id,
         invoice_id=invoice_id,
         entry_type=entry_type,
         amount=amount,
+        receipt_method=receipt_method,
         description=description,
         reference_key=reference_key,
+        is_abnormal=is_abnormal,
+        abnormal_reason=abnormal_reason,
         posted_by=posted_by,
         posted_at=utcnow(),
     )
@@ -243,6 +259,11 @@ def list_invoices(page=1, per_page=25, status=None, search=None):
 def get_invoice(invoice_id):
     """Get a single invoice."""
     return tenant_query(InvoiceReference).filter_by(id=invoice_id).first()
+
+
+def get_invoice_by_number(invoice_number):
+    """Get an invoice by its number within the current tenant."""
+    return tenant_query(InvoiceReference).filter_by(invoice_number=invoice_number).first()
 
 
 def create_invoice(invoice_number, amount, issued_date, created_by,

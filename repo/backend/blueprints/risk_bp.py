@@ -4,6 +4,7 @@ from flask import (
 )
 
 from backend.middleware.auth_middleware import login_required
+from backend.middleware.rbac_middleware import requires_permission
 from backend.services.risk_service import (
     list_risk_events, get_risk_event, create_risk_event,
     list_cases, get_case, create_case_from_event,
@@ -28,6 +29,7 @@ risk_bp = Blueprint('risk', __name__, url_prefix='/risk')
 
 @risk_bp.route('/events')
 @login_required
+@requires_permission('risk.event.view')
 def events_list():
     page = request.args.get('page', 1, type=int)
     severity = request.args.get('severity', None)
@@ -46,6 +48,7 @@ def events_list():
 
 @risk_bp.route('/events/create', methods=['GET', 'POST'])
 @login_required
+@requires_permission('risk.event.create')
 def event_create():
     if request.method == 'GET':
         logger.info('[risk][event_create] mode=GET rendering form')
@@ -83,6 +86,7 @@ def event_create():
 
 @risk_bp.route('/events/<event_id>')
 @login_required
+@requires_permission('risk.event.view')
 def event_detail(event_id):
     logger.info(f'[risk][event_detail] event_id={event_id}')
     event = get_risk_event(event_id)
@@ -106,6 +110,7 @@ def event_detail(event_id):
 
 @risk_bp.route('/cases')
 @login_required
+@requires_permission('risk.case.view')
 def cases_list():
     page = request.args.get('page', 1, type=int)
     status = request.args.get('status', None)
@@ -124,6 +129,7 @@ def cases_list():
 
 @risk_bp.route('/cases/create', methods=['POST'])
 @login_required
+@requires_permission('risk.case.create')
 def case_create():
     logger.info('[risk][case_create] creating case from event')
     event_id = request.form.get('event_id', '').strip()
@@ -153,6 +159,7 @@ def case_create():
 
 @risk_bp.route('/cases/<case_id>')
 @login_required
+@requires_permission('risk.case.view')
 def case_detail(case_id):
     logger.info(f'[risk][case_detail] case_id={case_id}')
     case = get_case(case_id)
@@ -179,6 +186,7 @@ def case_detail(case_id):
 
 @risk_bp.route('/cases/<case_id>/transition', methods=['POST'])
 @login_required
+@requires_permission('risk.case.transition')
 def case_transition(case_id):
     logger.info(f'[risk][case_transition] case_id={case_id}')
     new_status = request.form.get('new_status', '').strip()
@@ -221,6 +229,7 @@ def case_transition(case_id):
 
 @risk_bp.route('/cases/<case_id>/evidence', methods=['POST'])
 @login_required
+@requires_permission('risk.evidence.upload')
 def case_evidence_upload(case_id):
     logger.info(f'[risk][evidence_upload] case_id={case_id}')
     file = request.files.get('file')
@@ -250,6 +259,7 @@ def case_evidence_upload(case_id):
 
 @risk_bp.route('/cases/<case_id>/timeline')
 @login_required
+@requires_permission('risk.case.view')
 def case_timeline(case_id):
     logger.info(f'[risk][case_timeline] case_id={case_id}')
     case = get_case(case_id)
