@@ -22,7 +22,15 @@ class RiskEvent(TenantModel):
     reported_by = db.Column(db.String(36), db.ForeignKey('user.id'), nullable=False)
     reported_at = db.Column(db.DateTime, default=utcnow, nullable=False)
 
+    # Entity linkage for traceability
+    room_id = db.Column(db.String(36), db.ForeignKey('room.id'), nullable=True)
+    member_id = db.Column(db.String(36), db.ForeignKey('member.id'), nullable=True)
+    club_id = db.Column(db.String(36), db.ForeignKey('club.id'), nullable=True)
+
     reporter = db.relationship('User', backref='reported_events')
+    linked_room = db.relationship('Room', backref='risk_events', foreign_keys=[room_id])
+    linked_member = db.relationship('Member', backref='risk_events', foreign_keys=[member_id])
+    linked_club = db.relationship('Club', backref='risk_events', foreign_keys=[club_id])
     cases = db.relationship('Case', backref='risk_event', lazy='dynamic')
 
 

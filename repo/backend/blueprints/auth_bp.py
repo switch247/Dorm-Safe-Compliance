@@ -25,15 +25,17 @@ def login():
         logger.info('[auth][render] login.html — unauthenticated user')
         return render_template('auth/login.html')
 
+    org_code = request.form.get('org_code', '').strip()
     username = request.form.get('username', '').strip()
     password = request.form.get('password', '')
-    logger.info(f'[auth][login] attempt for username={username}')
+    logger.info(f'[auth][login] attempt for org={org_code} username={username}')
 
-    if not username or not password:
-        return validation_error_response(['Username and password are required.'])
+    if not org_code or not username or not password:
+        return validation_error_response(['Organization code, username, and password are required.'])
 
     user, session, error = authenticate(
         username, password,
+        org_slug=org_code,
         ip_address=request.remote_addr,
         device_info=request.headers.get('User-Agent', '')[:500]
     )
@@ -44,21 +46,20 @@ def login():
 
     logger.info(f'[auth][login] success user_id={user.id} username={username} pending_2fa={session.pending_2fa}')
 
-    resp = make_response()
-    resp.set_cookie('session_token', session.token, httponly=True, samesite='Lax',
-                     max_age=43200)
-
     if session.pending_2fa:
-        if is_htmx_request():
-            resp.headers['HX-Redirect'] = url_for('auth.totp_verify')
-            return resp
-        return redirect(url_for('auth.totp_verify'))
+        target = url_for('auth.totp_verify')
+    else:
+        target = url_for('dashboard.index')
 
     if is_htmx_request():
-        resp.headers['HX-Redirect'] = url_for('dashboard.index')
-        return resp
+        resp = make_response('', 200)
+        resp.headers['HX-Redirect'] = target
+    else:
+        resp = make_response(redirect(target))
 
-    return redirect(url_for('dashboard.index'))
+    resp.set_cookie('session_token', session.token, httponly=True, samesite='Lax',
+                     max_age=43200)
+    return resp
 
 
 @auth_bp.route('/logout', methods=['POST', 'GET'])

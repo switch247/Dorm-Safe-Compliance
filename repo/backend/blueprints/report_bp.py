@@ -51,33 +51,29 @@ def building_trends():
     building_id = request.args.get('building_id', None)
     logger.info(f'[report][building_trends] weeks={weeks} building_id={building_id}')
 
-    data = inspection_trends_by_building(g.tenant_id, weeks=weeks)
-    ma_data = moving_average_by_building(g.tenant_id, weeks=weeks + 4)
+    raw_data = inspection_trends_by_building(g.tenant_id, weeks=weeks)
+    raw_ma = moving_average_by_building(g.tenant_id, weeks=weeks + 4)
 
-    # Filter by building if specified
     if building_id:
-        data = [d for d in data if d['building_id'] == building_id]
-        ma_data = [d for d in ma_data if d['building_id'] == building_id]
+        raw_data = [d for d in raw_data if d['building_id'] == building_id]
+        raw_ma = [d for d in raw_ma if d['building_id'] == building_id]
+
+    # Normalize to generic 'label' key for the chart template
+    data = [{**d, 'label': d['building_name']} for d in raw_data]
+    ma_data = [{**d, 'label': d['building_name']} for d in raw_ma]
 
     buildings = tenant_query(Building).filter_by(is_active=True).all()
 
     if request.headers.get('HX-Request') == 'true':
         logger.info(f'[report][render] _chart_fragment.html — data_points={len(data)} ma_points={len(ma_data)}')
-        return render_template(
-            'reports/_chart_fragment.html',
-            data=data,
-            ma_data=ma_data,
-        )
+        return render_template('reports/_chart_fragment.html',
+                               data=data, ma_data=ma_data, column_header='Building')
 
     logger.info(f'[report][render] building_trends.html — data_points={len(data)} ma_points={len(ma_data)} buildings={len(buildings)}')
-    return render_template(
-        'reports/building_trends.html',
-        data=data,
-        ma_data=ma_data,
-        buildings=buildings,
-        selected_building=building_id,
-        weeks=weeks,
-    )
+    return render_template('reports/building_trends.html',
+                           data=data, ma_data=ma_data, buildings=buildings,
+                           selected_building=building_id, weeks=weeks,
+                           column_header='Building')
 
 
 @report_bp.route('/deficiencies')
@@ -108,13 +104,14 @@ def floor_trends():
     building_id = request.args.get('building_id', None)
     weeks = request.args.get('weeks', 12, type=int)
     logger.info(f'[report][floor_trends] building_id={building_id} weeks={weeks}')
-    data = inspection_trends_by_floor(g.tenant_id, building_id=building_id, weeks=weeks)
+    raw = inspection_trends_by_floor(g.tenant_id, building_id=building_id, weeks=weeks)
+    data = [{**d, 'label': d.get('floor_label', f"Floor {d.get('floor_number', '?')}")} for d in raw]
     buildings = tenant_query(Building).filter_by(is_active=True).all()
     logger.info(f'[report][render] building_trends.html (floor) — data={len(data)}')
     return render_template('reports/building_trends.html',
                            data=data, ma_data=[], buildings=buildings,
                            selected_building=building_id, weeks=weeks,
-                           view_mode='floor')
+                           column_header='Floor', view_mode='floor')
 
 
 @report_bp.route('/club-trends')
@@ -124,11 +121,12 @@ def club_trends():
     """Club-affiliation inspection trends."""
     weeks = request.args.get('weeks', 12, type=int)
     logger.info(f'[report][club_trends] weeks={weeks}')
-    data = inspection_trends_by_club(g.tenant_id, weeks=weeks)
+    raw = inspection_trends_by_club(g.tenant_id, weeks=weeks)
+    data = [{**d, 'label': d.get('club_name', 'Unknown')} for d in raw]
     logger.info(f'[report][render] building_trends.html (club) — data={len(data)}')
     return render_template('reports/building_trends.html',
                            data=data, ma_data=[], buildings=[],
-                           weeks=weeks, view_mode='club')
+                           weeks=weeks, column_header='Club', view_mode='club')
 
 
 @report_bp.route('/export/zip')
@@ -170,7 +168,9 @@ def export_csv():
 @login_required
 @requires_permission('report.export')
 def export_pdf():
-    """Export report data as a styled HTML page suitable for print/PDF."""
+    """Export report data as a real PDF binary file using ReportLab."""
+    from backend.utils.pdf_utils import generate_report_pdf
+
     report_type = request.args.get('type', 'building_trends')
     weeks = request.args.get('weeks', 12, type=int)
     logger.info(f'[report][export_pdf] type={report_type} weeks={weeks}')
@@ -181,9 +181,20 @@ def export_pdf():
         weeks=weeks,
     )
 
-    # Render a print-friendly page (user can Ctrl+P or use a PDF library)
-    logger.info(f'[report][render] pdf_export.html — type={report_type} weeks={weeks}')
-    return render_template(
-        'reports/pdf_export.html',
-        report=pdf_data,
+    title = pdf_data.get('title', 'DormSafe Report')
+    sections = pdf_data.get('sections', [])
+    headers = sections[0]['headers'] if sections and 'headers' in sections[0] else []
+    rows = sections[0]['rows'] if sections and 'rows' in sections[0] else []
+
+    pdf_bytes = generate_report_pdf(
+        title=title,
+        headers=headers,
+        rows=rows,
+        summary=f"Generated: {pdf_data.get('generated_at', '')}",
     )
+
+    logger.info(f'[report][export_pdf] generated {len(pdf_bytes)} bytes')
+    resp = make_response(pdf_bytes)
+    resp.headers['Content-Type'] = 'application/pdf'
+    resp.headers['Content-Disposition'] = f'attachment; filename=dormsafe_{report_type}.pdf'
+    return resp

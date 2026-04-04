@@ -7,20 +7,34 @@
             <th>Joined</th>
             <th>Left</th>
             <th>Status</th>
+            <th>Actions</th>
         </tr>
     </thead>
     <tbody>
         {% for ms in memberships|default([]) %}
         <tr>
-            <td><a href="{{ url_for('club.detail', club_id=ms.club_id) }}" class="text-indigo-600 hover:text-indigo-800">{{ ms.club.name }}</a></td>
+            <td><a href="{{ url_for('club.detail', id=ms.club_id) }}" class="text-indigo-600 hover:text-indigo-800">{{ ms.club.name }}</a></td>
             <td>{{ ms.club_department.name if ms.club_department else '—' }}</td>
             <td>{{ ms.club_position.name if ms.club_position else '—' }}</td>
             <td>{{ ms.joined_date.strftime('%Y-%m-%d') if ms.joined_date else '—' }}</td>
             <td>{{ ms.left_date.strftime('%Y-%m-%d') if ms.left_date else '—' }}</td>
-            <td><span class="badge {% if ms.status == 'active' %}badge-success{% elif ms.status == 'expelled' %}badge-danger{% else %}badge-gray{% endif %}">{{ ms.status }}</span></td>
+            <td><span class="badge {% if ms.status == 'active' %}badge-success{% elif ms.status == 'pending' %}badge-warning{% elif ms.status == 'expelled' %}badge-danger{% else %}badge-gray{% endif %}">{{ ms.status }}</span></td>
+            <td class="space-x-1">
+                {% if ms.status == 'pending' and has_permission('club.member.manage') %}
+                <form class="inline" hx-post="{{ url_for('member.confirm_membership', id=member.id if member is defined else member_id, membership_id=ms.id) }}" hx-target="#membership-list" hx-swap="innerHTML">
+                    <button type="submit" class="text-xs text-green-600 hover:text-green-800 font-medium">Confirm</button>
+                </form>
+                {% endif %}
+                {% if ms.status in ('active', 'pending') and has_permission('club.member.manage') %}
+                <form class="inline" hx-post="{{ url_for('member.leave_membership', id=member.id if member is defined else member_id, membership_id=ms.id) }}" hx-target="#membership-list" hx-swap="innerHTML"
+                      hx-confirm="Remove this membership?">
+                    <button type="submit" class="text-xs text-red-600 hover:text-red-800 font-medium">Leave</button>
+                </form>
+                {% endif %}
+            </td>
         </tr>
         {% else %}
-        <tr><td colspan="6" class="text-center text-gray-400 py-8">No memberships found</td></tr>
+        <tr><td colspan="7" class="text-center text-gray-400 py-8">No memberships found</td></tr>
         {% endfor %}
     </tbody>
 </table>

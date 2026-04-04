@@ -2,14 +2,26 @@
 set -e
 
 SERVICE_NAME="dormsafe"
+LOCAL_MODE=false
+
+# Parse --local flag
+for arg in "$@"; do
+    if [ "$arg" = "--local" ]; then
+        LOCAL_MODE=true
+    fi
+done
 
 echo "============================================="
-echo " DormSafe Compliance Suite — Docker Compose Runner"
+echo " DormSafe Compliance Suite — Test Runner"
 echo "============================================="
 
-# Optional: Ensure the test containers are built and ready
-echo "Preparing containers..."
-docker-compose build "$SERVICE_NAME"
+if $LOCAL_MODE; then
+    echo " Mode: Local (python -m pytest)"
+else
+    echo " Mode: Docker Compose"
+    echo "Preparing containers..."
+    docker-compose build "$SERVICE_NAME"
+fi
 
 TOTAL=0
 PASSED=0
@@ -21,10 +33,16 @@ run_test_suite() {
     local path="$2"
     local report_file="/tmp/dormsafe_${name// /_}.txt"
 
-    echo "--- $name (via Docker Compose) ---"
+    echo "--- $name ---"
 
-    if docker-compose run --rm -T "$SERVICE_NAME" python -m pytest "$path" -v --tb=short --no-header 2>&1 | tee "$report_file"; then
-        true
+    if $LOCAL_MODE; then
+        if python -m pytest "$path" -v --tb=short --no-header 2>&1 | tee "$report_file"; then
+            true
+        fi
+    else
+        if docker-compose run --rm -T "$SERVICE_NAME" python -m pytest "$path" -v --tb=short --no-header 2>&1 | tee "$report_file"; then
+            true
+        fi
     fi
 
     local suite_passed=$(grep -c "PASSED" "$report_file" 2>/dev/null || echo "0")
@@ -65,5 +83,5 @@ if [ "$FAILED" -gt 0 ]; then
     exit 1
 fi
 
-echo "All tests passed in Docker!"
+echo "All tests passed!"
 exit 0

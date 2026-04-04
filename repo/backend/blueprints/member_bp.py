@@ -187,7 +187,56 @@ def add_membership(id):
     )
 
     logger.info(f'[member][add_membership] member_id={id} club_id={club_id} added')
-    flash('Membership added.', 'success')
+    flash('Membership added (pending confirmation).', 'success')
+    if is_htmx_request():
+        return htmx_redirect(url_for('member.detail', id=id))
+    return redirect(url_for('member.detail', id=id))
+
+
+@member_bp.route('/<id>/memberships/<membership_id>/confirm', methods=['POST'])
+@login_required
+@requires_permission('club.member.manage')
+def confirm_membership(id, membership_id):
+    """Confirm a pending membership — transitions status to active."""
+    logger.info(f'[member][confirm_membership] member={id} membership={membership_id}')
+    from backend.models.club import Membership
+    ms = tenant_query(Membership).filter_by(id=membership_id, member_id=id).first()
+    if not ms:
+        flash('Membership not found.', 'error')
+        return redirect(url_for('member.detail', id=id))
+
+    if ms.status == 'active':
+        flash('Membership is already confirmed.', 'info')
+    else:
+        ms.status = 'active'
+        from backend.extensions import db
+        from backend.services.audit_service import log_action
+        log_action(g.tenant_id, g.current_user.id, 'membership.confirmed',
+                   'membership', ms.id, f'Membership confirmed for club {ms.club_id}')
+        db.session.commit()
+        logger.info(f'[member][confirm_membership] membership={membership_id} confirmed')
+        flash('Membership confirmed.', 'success')
+
+    if is_htmx_request():
+        return htmx_redirect(url_for('member.detail', id=id))
+    return redirect(url_for('member.detail', id=id))
+
+
+@member_bp.route('/<id>/memberships/<membership_id>/leave', methods=['POST'])
+@login_required
+@requires_permission('club.member.manage')
+def leave_membership(id, membership_id):
+    """Leave a club — sets membership inactive with left_date."""
+    logger.info(f'[member][leave_membership] member={id} membership={membership_id}')
+    from backend.models.club import Membership
+    ms = tenant_query(Membership).filter_by(id=membership_id, member_id=id).first()
+    if not ms:
+        flash('Membership not found.', 'error')
+        return redirect(url_for('member.detail', id=id))
+
+    club_service.remove_membership(ms, g.current_user.id)
+    logger.info(f'[member][leave_membership] membership={membership_id} ended')
+    flash('Member has left the club.', 'success')
     if is_htmx_request():
         return htmx_redirect(url_for('member.detail', id=id))
     return redirect(url_for('member.detail', id=id))

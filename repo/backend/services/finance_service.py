@@ -1,7 +1,9 @@
 """Finance service: Ledger posting, duplicate detection, reversals, invoice management."""
+import hashlib
 from datetime import timedelta
 
 from flask import g
+from sqlalchemy.exc import IntegrityError
 
 from backend.extensions import db
 from backend.models.finance import InvoiceReference, LedgerEntry, LedgerLink
@@ -27,6 +29,18 @@ def _build_reference_key(invoice_number, amount, entry_type):
     return f'{invoice_number}|{amount:.2f}|{entry_type}'
 
 
+def _compute_dedup_hash(tenant_id, reference_key, amount):
+    """Build a deterministic dedup hash from tenant + reference_key + amount.
+
+    Uses a calendar-day bucket for DB-level atomic uniqueness. Cross-day
+    boundary duplicates (e.g. 23:59 → 00:01) are caught by the additional
+    _check_duplicate() time-window query that runs before insertion.
+    """
+    day_bucket = utcnow().strftime('%Y-%m-%d')
+    raw = f'{tenant_id}|{reference_key}|{float(amount):.2f}|{day_bucket}'
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
 def _check_duplicate(reference_key, window_hours=24):
     """Return an existing entry if a duplicate reference_key exists within the window."""
     cutoff = utcnow() - timedelta(hours=window_hours)
@@ -48,7 +62,7 @@ def post_ledger_entry(
     entry_type, amount, posted_by,
     invoice_id=None, invoice_number=None,
     description=None, reference_key=None,
-    receipt_method=None,
+    receipt_method=None, effective_date=None,
 ):
     """Post a new ledger entry with duplicate detection.
 
@@ -60,44 +74,59 @@ def post_ledger_entry(
     """
     if not reference_key:
         if not invoice_number:
-            # Attempt to derive from invoice
             if invoice_id:
                 inv = tenant_query(InvoiceReference).filter_by(id=invoice_id).first()
                 if inv:
                     invoice_number = inv.invoice_number
             if not invoice_number:
-                reference_key = f'manual|{amount:.2f}|{entry_type}|{utcnow().isoformat()}'
+                # Deterministic idempotency key: hash(tenant + amount + type + minute)
+                # Entries with identical amount+type within the same minute are deduped
+                import hashlib
+                now = utcnow()
+                minute_bucket = now.strftime('%Y-%m-%dT%H:%M')
+                raw = f'{g.tenant_id}|{amount:.2f}|{entry_type}|{minute_bucket}'
+                reference_key = f'manual|{hashlib.sha256(raw.encode()).hexdigest()[:24]}'
             else:
                 reference_key = _build_reference_key(invoice_number, amount, entry_type)
         else:
             reference_key = _build_reference_key(invoice_number, amount, entry_type)
 
-    # Idempotency: check if this exact reference_key already exists for tenant
-    existing = tenant_query(LedgerEntry).filter_by(reference_key=reference_key).first()
-    if existing:
-        logger.warning(
-            f'[finance][duplicate] reference_key={reference_key} already exists '
-            f'(entry {existing.id})'
-        )
-        return None, 'Duplicate entry detected.', existing
-
-    # Additional 24-hour window check for derived keys
-    if invoice_number and not reference_key.startswith('manual|'):
-        dup = _check_duplicate(reference_key)
-        if dup:
-            return None, 'Duplicate entry within 24-hour window.', dup
+    # 24-hour time-windowed idempotency check (not permanent)
+    dup = _check_duplicate(reference_key, window_hours=24)
+    if dup:
+        # Log the blocked duplicate as an abnormal audit event
+        log_action(g.tenant_id, posted_by, 'ledger.duplicate_blocked',
+                   'ledger_entry', dup.id,
+                   f'Blocked duplicate: ref={reference_key} amount={amount}')
+        logger.warning(f'[finance][duplicate] reference_key={reference_key} '
+                       f'exists within 24h (entry {dup.id})')
+        return None, 'Duplicate entry within 24-hour window.', dup
 
     # Flag abnormal transactions
     is_abnormal = False
-    abnormal_reason = None
+    abnormal_reasons = []
     if amount < 0 and entry_type not in ('reversal', 'refund'):
         is_abnormal = True
-        abnormal_reason = 'Negative amount on non-reversal entry'
+        abnormal_reasons.append('Negative amount on non-reversal entry')
     if entry_type == 'charge' and invoice_id:
         inv = tenant_query(InvoiceReference).filter_by(id=invoice_id).first()
         if inv and abs(float(amount) - float(inv.amount)) > 0.01:
             is_abnormal = True
-            abnormal_reason = f'Amount mismatch: entry={amount} invoice={inv.amount}'
+            abnormal_reasons.append(f'Amount mismatch: entry={amount} invoice={inv.amount}')
+    # Explicit backdated-entry detection: compare effective_date to system time
+    now = utcnow()
+    if effective_date:
+        from datetime import datetime as dt_cls
+        eff_dt = dt_cls.combine(effective_date, dt_cls.min.time())
+        hours_diff = (now - eff_dt).total_seconds() / 3600
+        if hours_diff > 24:
+            is_abnormal = True
+            abnormal_reasons.append(f'Backdated entry: effective_date={effective_date} '
+                                    f'is {hours_diff:.0f}h before current time')
+
+    abnormal_reason = '; '.join(abnormal_reasons) if abnormal_reasons else None
+
+    dedup = _compute_dedup_hash(g.tenant_id, reference_key, amount)
 
     entry = LedgerEntry(
         tenant_id=g.tenant_id,
@@ -105,15 +134,27 @@ def post_ledger_entry(
         entry_type=entry_type,
         amount=amount,
         receipt_method=receipt_method,
+        effective_date=effective_date,
         description=description,
         reference_key=reference_key,
+        dedup_hash=dedup,
         is_abnormal=is_abnormal,
         abnormal_reason=abnormal_reason,
         posted_by=posted_by,
-        posted_at=utcnow(),
+        posted_at=now,
     )
     db.session.add(entry)
-    db.session.flush()
+    try:
+        db.session.flush()
+    except IntegrityError:
+        db.session.rollback()
+        # Atomic dedup: return the existing entry on constraint violation
+        existing = tenant_query(LedgerEntry).filter_by(dedup_hash=dedup).first()
+        log_action(g.tenant_id, posted_by, 'ledger.duplicate_blocked',
+                   'ledger_entry', existing.id if existing else None,
+                   f'Atomic dedup collision: ref={reference_key}')
+        logger.warning(f'[finance][atomic_dedup] dedup_hash collision for ref={reference_key}')
+        return None, 'Duplicate entry within idempotency window.', existing
 
     log_action(
         g.tenant_id, posted_by, 'ledger.posted',

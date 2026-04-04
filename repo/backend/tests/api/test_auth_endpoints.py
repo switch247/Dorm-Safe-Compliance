@@ -10,14 +10,15 @@ class TestLogin:
 
     def test_successful_login(self, client, admin_user):
         resp = client.post('/auth/login', data={
+            'org_code': 'test-org',
             'username': 'testadmin',
             'password': 'Admin@12345678'
         })
-        # Should redirect to dashboard
         assert resp.status_code in (200, 302)
 
     def test_failed_login(self, client, admin_user):
         resp = client.post('/auth/login', data={
+            'org_code': 'test-org',
             'username': 'testadmin',
             'password': 'wrong'
         }, headers={'HX-Request': 'true'})
@@ -30,6 +31,7 @@ class TestLogin:
 
     def test_htmx_login_returns_partial(self, client, admin_user):
         resp = client.post('/auth/login', data={
+            'org_code': 'test-org',
             'username': 'testadmin',
             'password': 'wrong'
         }, headers={'HX-Request': 'true'})

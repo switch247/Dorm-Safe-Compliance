@@ -91,7 +91,7 @@ def standard_user(tenant, roles):
 @pytest.fixture
 def auth_client(client, admin_user):
     from backend.services.auth_service import authenticate
-    user, session_obj, error = authenticate('testadmin', 'Admin@12345678')
+    user, session_obj, error = authenticate('testadmin', 'Admin@12345678', org_slug='test-org')
     assert session_obj is not None, f'Auth failed: {error}'
     client.set_cookie('session_token', session_obj.token)
     return client
@@ -100,7 +100,7 @@ def auth_client(client, admin_user):
 @pytest.fixture
 def user_auth_client(client, standard_user):
     from backend.services.auth_service import authenticate
-    user, session_obj, error = authenticate('testuser', 'User@123456789')
+    user, session_obj, error = authenticate('testuser', 'User@123456789', org_slug='test-org')
     assert session_obj is not None, f'Auth failed: {error}'
     client.set_cookie('session_token', session_obj.token)
     return client

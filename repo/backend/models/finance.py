@@ -29,9 +29,11 @@ class LedgerEntry(TenantModel):
     amount = db.Column(db.Numeric(precision=10, scale=2), nullable=False)
     receipt_method = db.Column(db.String(30), nullable=True)  # cash, check, internal_transfer
     description = db.Column(db.String(500), nullable=True)
-    reference_key = db.Column(db.String(200), nullable=False)  # For duplicate detection
-    is_abnormal = db.Column(db.Boolean, default=False, nullable=False)  # Flagged transactions
+    reference_key = db.Column(db.String(200), nullable=False, index=True)
+    dedup_hash = db.Column(db.String(64), nullable=True)  # Atomic 24h idempotency
+    is_abnormal = db.Column(db.Boolean, default=False, nullable=False)
     abnormal_reason = db.Column(db.String(200), nullable=True)
+    effective_date = db.Column(db.Date, nullable=True)  # When the transaction actually occurred
     posted_by = db.Column(db.String(36), db.ForeignKey('user.id'), nullable=False)
     posted_at = db.Column(db.DateTime, nullable=False)
 
@@ -40,7 +42,7 @@ class LedgerEntry(TenantModel):
                             foreign_keys='LedgerLink.entry_id', lazy='dynamic')
 
     __table_args__ = (
-        db.UniqueConstraint('tenant_id', 'reference_key', name='uq_ledger_reference'),
+        db.UniqueConstraint('tenant_id', 'dedup_hash', name='uq_ledger_dedup'),
     )
 
 

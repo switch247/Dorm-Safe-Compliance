@@ -25,6 +25,13 @@ logger = get_logger('remediation_bp')
 
 remediation_bp = Blueprint('remediation', __name__, url_prefix='/remediation')
 
+
+def _load_task_resource(task_id, **kwargs):
+    """ABAC resource loader for remediation tasks."""
+    task = tenant_query(RemediationTask).filter_by(id=task_id).first()
+    return {'tenant_id': task.tenant_id, 'room_id': task.room_id} if task else None
+
+
 STATUS_LABELS = {
     'open': 'Open',
     'in_progress': 'In Progress',
@@ -104,7 +111,7 @@ def detail(task_id):
 
 @remediation_bp.route('/<task_id>/status', methods=['POST'])
 @login_required
-@requires_permission('remediation.update')
+@requires_permission('remediation.update', resource_loader=_load_task_resource)
 def update_task_status(task_id):
     """Update task status (HTMX endpoint)."""
     logger.info(f'[remediation][update_status] task_id={task_id}')
@@ -146,7 +153,7 @@ def update_task_status(task_id):
 
 @remediation_bp.route('/<task_id>/note', methods=['POST'])
 @login_required
-@requires_permission('remediation.update')
+@requires_permission('remediation.update', resource_loader=_load_task_resource)
 def add_note(task_id):
     """Add a note to a remediation task (HTMX endpoint)."""
     logger.info(f'[remediation][add_note] task_id={task_id}')

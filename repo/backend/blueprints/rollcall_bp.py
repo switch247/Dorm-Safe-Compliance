@@ -6,7 +6,7 @@ from backend.middleware.auth_middleware import login_required
 from backend.middleware.rbac_middleware import requires_permission
 from backend.middleware.tenant_middleware import tenant_query
 from backend.models.location import Building, Floor, Room, Occupancy
-from backend.models.inspection import RollCallRecord
+from backend.models.inspection import RollCallRecord, RollCallReason
 from backend.models.base import utcnow
 from backend.services.audit_service import log_action
 from backend.utils.htmx import is_htmx_request, htmx_redirect
@@ -77,14 +77,22 @@ def conduct(floor_id):
         o['user'].last_name if hasattr(o['user'], 'last_name') else '',
     ))
 
-    reason_codes = [
-        {'code': 'class', 'label': 'In Class'},
-        {'code': 'medical', 'label': 'Medical'},
-        {'code': 'leave', 'label': 'On Leave'},
-        {'code': 'sports', 'label': 'Sports / Activity'},
-        {'code': 'unexcused', 'label': 'Unexcused'},
-        {'code': 'other', 'label': 'Other'},
-    ]
+    # Load tenant-configurable reason codes from DB, with system defaults as fallback
+    db_reasons = tenant_query(RollCallReason).filter_by(
+        is_active=True
+    ).order_by(RollCallReason.sort_order).all()
+
+    if db_reasons:
+        reason_codes = [{'code': r.code, 'label': r.label} for r in db_reasons]
+    else:
+        reason_codes = [
+            {'code': 'class', 'label': 'In Class'},
+            {'code': 'medical', 'label': 'Medical'},
+            {'code': 'leave', 'label': 'On Leave'},
+            {'code': 'sports', 'label': 'Sports / Activity'},
+            {'code': 'unexcused', 'label': 'Unexcused'},
+            {'code': 'other', 'label': 'Other'},
+        ]
 
     logger.info(f'[rollcall][render] conduct.html — floor={floor_id} occupants={len(occupants)} reason_codes={len(reason_codes)}')
     return render_template('rollcall/conduct.html',

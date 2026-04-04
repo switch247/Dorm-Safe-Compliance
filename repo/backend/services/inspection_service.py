@@ -429,7 +429,7 @@ def start_inspection(tenant_id, user_id, *, template_version_id, room_id,
     return record, None
 
 
-def score_item(record_id, item_id, score, notes=None, user_id=None):
+def score_item(record_id, item_id, score, notes=None, user_id=None, photo_path=None):
     """Score a single inspection item.
 
     *score* must be 0, 0.5, or 1.0.
@@ -454,6 +454,8 @@ def score_item(record_id, item_id, score, notes=None, user_id=None):
 
     result.score = score
     result.notes = notes
+    if photo_path:
+        result.photo_path = photo_path
     result.updated_at = utcnow()
     db.session.flush()
     db.session.commit()
@@ -545,6 +547,16 @@ def finalize_inspection(record_id, user_id, notes=None):
     log_action(record.tenant_id, user_id, 'inspection.record.finalize',
                resource_type='InspectionRecord', resource_id=record.id,
                details=f'Score={total_score} passed={record.passed}')
+
+    # Auto-create remediation task for failed inspections
+    if not record.passed:
+        from backend.services.remediation_service import auto_create_remediation
+        task = auto_create_remediation(record)
+        if task:
+            logger.info(f'[record][finalize] Auto-created remediation task={task.id} for record={record.id}')
+        else:
+            logger.info(f'[record][finalize] No remediation task created for record={record.id}')
+
     db.session.commit()
     logger.info(f'[record][finalize] id={record.id} score={total_score} '
                 f'passed={record.passed}')

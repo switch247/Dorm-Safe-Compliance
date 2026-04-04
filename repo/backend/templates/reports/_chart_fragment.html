@@ -1,13 +1,14 @@
 {% set rows = data if data is defined and data else (trends if trends is defined else []) %}
 {% set ma_lookup = {} %}
 {% if ma_data is defined and ma_data %}
-{% for ma in ma_data %}{% if ma_lookup.update({(ma.building_id ~ '|' ~ ma.week): ma.moving_avg_4w}) %}{% endif %}{% endfor %}
+{% for ma in ma_data %}{% if ma_lookup.update({(ma.get('label', '') ~ '|' ~ ma.week): ma.moving_avg_4w}) %}{% endif %}{% endfor %}
 {% endif %}
+{% set col_header = column_header|default('Group') %}
 {% if rows %}
 <table class="data-table">
     <thead>
         <tr>
-            <th>Building</th>
+            <th>{{ col_header }}</th>
             <th>Week</th>
             <th>Avg Score</th>
             <th>Inspections</th>
@@ -17,9 +18,11 @@
     </thead>
     <tbody>
         {% for row in rows %}
-        {% set ma_val = ma_lookup.get((row.building_id ~ '|' ~ row.week), row.get('moving_avg_4w', 0) if row.get is callable else 0) %}
+        {% set lbl = row.label|default(row.get('building_name', '') if row.get is callable else '') %}
+        {% set ma_key = (lbl ~ '|' ~ row.week) %}
+        {% set ma_val = ma_lookup.get(ma_key, row.get('moving_avg_4w', 0) if row.get is callable else 0) %}
         <tr>
-            <td class="font-medium">{{ row.building_name }}</td>
+            <td class="font-medium">{{ lbl }}</td>
             <td>{{ row.week }}</td>
             <td>{{ '%.1f'|format(row.avg_score) }}</td>
             <td>{{ row.total }}</td>

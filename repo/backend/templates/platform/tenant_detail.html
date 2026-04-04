@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block title %}{{ tenant.name }}{% endblock %}
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900">{{ tenant.name }}</h1>
+        <p class="text-gray-500">Code: <code class="bg-gray-100 px-2 py-0.5 rounded">{{ tenant.slug }}</code></p>
+    </div>
+    <div class="flex gap-2">
+        <form hx-post="{{ url_for('platform.tenant_toggle', tenant_id=tenant.id) }}" hx-target="#main-content" hx-swap="innerHTML">
+            <button type="submit" class="px-4 py-2 {% if tenant.is_active %}bg-red-600 hover:bg-red-700{% else %}bg-green-600 hover:bg-green-700{% endif %} text-white rounded-lg text-sm transition">
+                {{ 'Deactivate' if tenant.is_active else 'Activate' }}
+            </button>
+        </form>
+        <a href="{{ url_for('platform.tenant_list') }}" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg text-sm hover:bg-gray-300 transition">Back</a>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+    <div class="bg-white p-4 rounded-xl border border-gray-200">
+        <div class="text-sm text-gray-500">Status</div>
+        <span class="badge {% if tenant.is_active %}badge-success{% else %}badge-danger{% endif %} mt-1">{{ 'Active' if tenant.is_active else 'Inactive' }}</span>
+    </div>
+    <div class="bg-white p-4 rounded-xl border border-gray-200">
+        <div class="text-sm text-gray-500">Users</div>
+        <div class="text-2xl font-bold text-gray-900 mt-1">{{ users|length }}</div>
+    </div>
+    <div class="bg-white p-4 rounded-xl border border-gray-200">
+        <div class="text-sm text-gray-500">Departments</div>
+        <div class="text-2xl font-bold text-gray-900 mt-1">{{ departments|length }}</div>
+    </div>
+</div>
+
+<div class="bg-white rounded-xl border border-gray-200 shadow-sm">
+    <div class="px-6 py-4 border-b border-gray-100"><h2 class="font-semibold text-gray-900">Users</h2></div>
+    <table class="data-table">
+        <thead><tr><th>Username</th><th>Name</th><th>Email</th><th>Active</th></tr></thead>
+        <tbody>
+            {% for u in users %}
+            <tr>
+                <td class="font-mono">{{ u.username }}</td>
+                <td>{{ u.display_name }}</td>
+                <td>{{ u.email or '—' }}</td>
+                <td><span class="badge {% if u.is_active %}badge-success{% else %}badge-gray{% endif %}">{{ 'Yes' if u.is_active else 'No' }}</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center text-gray-400 py-6">No users</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

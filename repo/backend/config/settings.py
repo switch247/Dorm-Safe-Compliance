@@ -21,6 +21,15 @@ class Config:
         'ATTACHMENT_PATH',
         os.path.join(os.getcwd(), 'data', 'attachments'),
     )
+    # All sub-directories derive from ATTACHMENT_PATH for unified storage
+    EVIDENCE_UPLOAD_DIR = os.path.join(
+        os.environ.get('ATTACHMENT_PATH', os.path.join(os.getcwd(), 'data', 'attachments')),
+        'evidence',
+    )
+    INSPECTION_UPLOAD_DIR = os.path.join(
+        os.environ.get('ATTACHMENT_PATH', os.path.join(os.getcwd(), 'data', 'attachments')),
+        'inspections',
+    )
     BACKUP_PATH = os.environ.get(
         'BACKUP_PATH',
         os.path.join(os.getcwd(), 'data', 'backups'),

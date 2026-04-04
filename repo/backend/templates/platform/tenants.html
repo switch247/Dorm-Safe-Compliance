@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block title %}Tenant Management{% endblock %}
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900">Tenant Management</h1>
+        <p class="text-gray-500 mt-1">Super Admin — manage all organizations</p>
+    </div>
+    <a href="{{ url_for('platform.tenant_create') }}" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm hover:bg-indigo-700 transition">New Organization</a>
+</div>
+
+<div class="bg-white rounded-xl border border-gray-200 shadow-sm">
+    <table class="data-table">
+        <thead>
+            <tr><th>Name</th><th>Code</th><th>Status</th><th>Created</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+            {% for t in tenants|default([]) %}
+            <tr>
+                <td class="font-medium">{{ t.name }}</td>
+                <td class="font-mono text-sm">{{ t.slug }}</td>
+                <td><span class="badge {% if t.is_active %}badge-success{% else %}badge-danger{% endif %}">{{ 'Active' if t.is_active else 'Inactive' }}</span></td>
+                <td class="text-sm text-gray-500">{{ t.created_at.strftime('%Y-%m-%d') if t.created_at else '—' }}</td>
+                <td><a href="{{ url_for('platform.tenant_detail', tenant_id=t.id) }}" class="text-sm text-indigo-600 hover:text-indigo-800">Manage</a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center text-gray-400 py-8">No organizations found</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% block title %}Invoices{% endblock %}
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <h1 class="text-2xl font-bold text-gray-900">Invoices</h1>
+    {% if has_permission('finance.invoice.create') %}
+    <a href="{{ url_for('finance.invoice_create') }}" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm hover:bg-indigo-700 transition">New Invoice</a>
+    {% endif %}
+</div>
+
+<div class="bg-white rounded-xl border border-gray-200 shadow-sm">
+    <div class="px-6 py-3 border-b border-gray-100 flex items-center gap-4">
+        <select hx-get="{{ url_for('finance.invoices_list') }}" hx-target="#main-content" hx-swap="innerHTML"
+                name="status" class="form-select w-40">
+            <option value="">All Statuses</option>
+            <option value="pending" {% if request.args.get('status')=='pending' %}selected{% endif %}>Pending</option>
+            <option value="paid" {% if request.args.get('status')=='paid' %}selected{% endif %}>Paid</option>
+            <option value="overdue" {% if request.args.get('status')=='overdue' %}selected{% endif %}>Overdue</option>
+            <option value="cancelled" {% if request.args.get('status')=='cancelled' %}selected{% endif %}>Cancelled</option>
+        </select>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Invoice #</th>
+                <th>Description</th>
+                <th>Amount</th>
+                <th>Currency</th>
+                <th>Issued</th>
+                <th>Due</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for inv in invoices|default([]) %}
+            <tr>
+                <td class="font-mono font-medium">{{ inv.invoice_number }}</td>
+                <td>{{ inv.description or '—' }}</td>
+                <td class="font-mono">{{ '%.2f'|format(inv.amount) }}</td>
+                <td>{{ inv.currency }}</td>
+                <td>{{ inv.issued_date.strftime('%Y-%m-%d') if inv.issued_date else '—' }}</td>
+                <td>{{ inv.due_date.strftime('%Y-%m-%d') if inv.due_date else '—' }}</td>
+                <td>
+                    <span class="badge {% if inv.status == 'paid' %}badge-success{% elif inv.status == 'overdue' %}badge-danger{% elif inv.status == 'pending' %}badge-warning{% else %}badge-gray{% endif %}">
+                        {{ inv.status|title }}
+                    </span>
+                </td>
+                <td>
+                    <a href="{{ url_for('finance.ledger') }}?invoice_id={{ inv.id }}" class="text-sm text-indigo-600 hover:text-indigo-800">View Entries</a>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="8" class="text-center text-gray-400 py-8">No invoices found</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% if pagination %}{% include 'components/_pagination.html' %}{% endif %}
+{% endblock %}

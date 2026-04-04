@@ -235,8 +235,9 @@ def update_member(member, user_id, **fields):
 # ---------------------------------------------------------------------------
 
 def add_membership(tenant_id, user_id, member_id, club_id, *,
-                   department_id=None, position_id=None, joined_date=None):
-    """Add a member to a club."""
+                   department_id=None, position_id=None, joined_date=None,
+                   status='pending'):
+    """Add a member to a club with pending status (requires confirmation)."""
     ms = Membership(
         tenant_id=tenant_id,
         member_id=member_id,
@@ -244,7 +245,7 @@ def add_membership(tenant_id, user_id, member_id, club_id, *,
         club_department_id=department_id,
         club_position_id=position_id,
         joined_date=joined_date or date.today(),
-        status='active',
+        status=status,
     )
     db.session.add(ms)
     db.session.flush()

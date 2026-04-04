@@ -26,14 +26,29 @@ def verify_password(password, password_hash):
     return bcrypt.checkpw(password.encode('utf-8'), password_hash.encode('utf-8'))
 
 
-def authenticate(username, password, ip_address=None, device_info=None):
+def authenticate(username, password, org_slug=None, ip_address=None, device_info=None):
     """Attempt login. Returns (user, session, error_message).
 
     Handles lockout checking and failed attempt tracking.
+    org_slug is required for unambiguous multi-tenant identity resolution.
     """
-    user = User.query.filter_by(username=username, is_deleted=False).first()
+    from backend.models.tenancy import Organization
+
+    if not org_slug:
+        logger.warning(f'[auth][login] Missing org_slug for username={username}')
+        return None, None, 'Organization code is required.'
+
+    org = Organization.query.filter_by(slug=org_slug, is_deleted=False).first()
+    if not org:
+        logger.info(f'[auth][login] Unknown organization: {org_slug}')
+        return None, None, 'Organization not found. Check the code and try again.'
+
+    user = User.query.filter_by(
+        username=username, tenant_id=org.id, is_deleted=False
+    ).first()
+
     if not user:
-        logger.info(f'[auth][login] Failed login attempt for unknown user: {username}')
+        logger.info(f'[auth][login] Failed login attempt for unknown user: {username}@{org_slug}')
         return None, None, 'Invalid username or password.'
 
     if not user.is_active:

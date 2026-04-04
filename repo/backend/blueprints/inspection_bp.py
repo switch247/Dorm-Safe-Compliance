@@ -280,6 +280,8 @@ def cycle_create():
     start_date_str = request.form.get('start_date', '').strip()
     end_date_str = request.form.get('end_date', '').strip()
 
+    ALLOWED_FREQUENCIES = ('weekly', 'monthly', 'custom')
+
     errors = []
     if not name:
         errors.append('Cycle name is required.')
@@ -287,6 +289,8 @@ def cycle_create():
         errors.append('A published template version is required.')
     if not frequency:
         errors.append('Frequency is required.')
+    elif frequency not in ALLOWED_FREQUENCIES:
+        errors.append(f'Frequency must be one of: {", ".join(ALLOWED_FREQUENCIES)}.')
     if not start_date_str:
         errors.append('Start date is required.')
     if errors:
@@ -400,9 +404,17 @@ def record_detail(record_id):
     if record.status == 'in_progress':
         return redirect(url_for('inspection.conduct', record_id=record_id))
 
-    logger.info(f'[inspection][render] record_detail.html — record={record_id} status={record.status} score={record.total_score}')
+    # Fetch itemized results for the detail view
+    from backend.models.inspection import InspectionItemResult
+    from backend.middleware.tenant_middleware import tenant_query as tq
+    item_results = tq(InspectionItemResult).filter_by(
+        record_id=record_id
+    ).order_by(InspectionItemResult.created_at).all()
+
+    logger.info(f'[inspection][render] record_detail.html — record={record_id} status={record.status} score={record.total_score} items={len(item_results)}')
     return render_template('inspection/record_detail.html',
-                           record=record, summary=summary)
+                           record=record, summary=summary,
+                           item_results=item_results)
 
 
 @inspection_bp.route('/records/<record_id>/conduct')
@@ -444,7 +456,25 @@ def score_item(record_id, item_id):
     score_val = request.form.get('score', 0, type=float)
     notes = request.form.get('notes', '').strip() or None
 
-    logger.info(f'[inspection][score_item] record_id={record_id} item_id={item_id} score={score_val}')
+    # Handle optional photo upload
+    photo_path = None
+    photo = request.files.get('photo')
+    if photo and photo.filename:
+        import os
+        from werkzeug.utils import secure_filename
+        from flask import current_app
+        upload_dir = os.path.join(
+            current_app.config['INSPECTION_UPLOAD_DIR'], record_id
+        )
+        os.makedirs(upload_dir, exist_ok=True)
+        safe_name = secure_filename(photo.filename)
+        from backend.models.base import generate_uuid
+        stored_name = f'{generate_uuid()}_{safe_name}'
+        photo_path = os.path.join(upload_dir, stored_name)
+        photo.save(photo_path)
+        logger.info(f'[inspection][score_item] photo saved: {stored_name}')
+
+    logger.info(f'[inspection][score_item] record_id={record_id} item_id={item_id} score={score_val} photo={bool(photo_path)}')
 
     result, error = svc.score_item(
         record_id=record_id,
@@ -452,6 +482,7 @@ def score_item(record_id, item_id):
         score=score_val,
         notes=notes,
         user_id=g.current_user.id,
+        photo_path=photo_path,
     )
     if error:
         logger.error(f'[inspection][score_item] error: {error}')

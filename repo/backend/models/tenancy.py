@@ -34,7 +34,7 @@ class Position(TenantModel):
 class User(TenantModel):
     __tablename__ = 'user'
 
-    username = db.Column(db.String(100), unique=True, nullable=False)
+    username = db.Column(db.String(100), nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
     display_name = db.Column(db.String(200), nullable=False)
     email = db.Column(db.String(255), nullable=True)
@@ -56,6 +56,10 @@ class User(TenantModel):
     position = db.relationship('Position', backref='users', foreign_keys=[position_id])
     sessions = db.relationship('UserSession', backref='user', lazy='dynamic')
     roles = db.relationship('Role', secondary='user_role', backref='users')
+
+    __table_args__ = (
+        db.UniqueConstraint('tenant_id', 'username', name='uq_tenant_username'),
+    )
 
 
 class UserRole(db.Model):

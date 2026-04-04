@@ -23,34 +23,41 @@ class TestPasswordHashing:
 
 
 class TestAuthentication:
+    ORG = 'test-org'
+
     def test_successful_login(self, app, admin_user):
-        with app.app_context():
-            user, session, error = authenticate('testadmin', 'Admin@12345678')
-            assert user is not None
-            assert session is not None
-            assert error is None
-            assert session.pending_2fa is False
+        user, session, error = authenticate('testadmin', 'Admin@12345678', org_slug=self.ORG)
+        assert user is not None
+        assert session is not None
+        assert error is None
+        assert session.pending_2fa is False
 
     def test_wrong_password(self, app, admin_user):
-        with app.app_context():
-            user, session, error = authenticate('testadmin', 'WrongPassword!')
-            assert user is None
-            assert session is None
-            assert error == 'Invalid username or password.'
+        user, session, error = authenticate('testadmin', 'WrongPassword!', org_slug=self.ORG)
+        assert user is None
+        assert session is None
+        assert error == 'Invalid username or password.'
 
-    def test_nonexistent_user(self, app):
-        with app.app_context():
-            user, session, error = authenticate('nonexistent', 'whatever')
-            assert user is None
-            assert error == 'Invalid username or password.'
+    def test_nonexistent_user(self, app, tenant):
+        user, session, error = authenticate('nonexistent', 'whatever', org_slug=self.ORG)
+        assert user is None
+        assert error == 'Invalid username or password.'
+
+    def test_nonexistent_org(self, app):
+        user, session, error = authenticate('anyone', 'whatever', org_slug='no-such-org')
+        assert user is None
+        assert 'Organization not found' in error
+
+    def test_missing_org_slug(self, app):
+        user, session, error = authenticate('testadmin', 'Admin@12345678')
+        assert user is None
+        assert 'Organization code is required' in error
 
     def test_account_lockout(self, app, admin_user):
-        # Fail 5 times to trigger lockout
         for i in range(5):
-            user, session, error = authenticate('testadmin', 'wrong')
+            authenticate('testadmin', 'wrong', org_slug=self.ORG)
 
-        # 6th attempt even with correct password should show locked
-        user, session, error = authenticate('testadmin', 'Admin@12345678')
+        user, session, error = authenticate('testadmin', 'Admin@12345678', org_slug=self.ORG)
         assert user is None
         assert error is not None
         assert 'locked' in error.lower()
@@ -58,7 +65,7 @@ class TestAuthentication:
     def test_inactive_user(self, app, admin_user):
         admin_user.is_active = False
         db.session.commit()
-        user, session, error = authenticate('testadmin', 'Admin@12345678')
+        user, session, error = authenticate('testadmin', 'Admin@12345678', org_slug=self.ORG)
         assert user is None
         assert 'inactive' in error.lower()
 

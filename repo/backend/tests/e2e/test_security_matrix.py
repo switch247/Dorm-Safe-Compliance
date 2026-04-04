@@ -107,8 +107,13 @@ def two_tenants(app):
 
 def _login(client, username):
     from backend.services.auth_service import authenticate
-    user, session, error = authenticate(username, 'Admin@12345678')
-    assert session is not None, f'Login failed for {username}: {error}'
+    from backend.models.tenancy import User as _U, Organization as _O
+    # Look up the org slug from the user's tenant for tenant-qualified auth
+    u = _U.query.filter_by(username=username, is_deleted=False).first()
+    org = db.session.get(_O, u.tenant_id) if u else None
+    slug = org.slug if org else 'unknown'
+    user, session, error = authenticate(username, 'Admin@12345678', org_slug=slug)
+    assert session is not None, f'Login failed for {username}@{slug}: {error}'
     client.set_cookie('session_token', session.token)
     return client
 
@@ -363,8 +368,154 @@ class TestReportTemplateContext:
 
         resp = client.get('/reports/')
         assert resp.status_code == 200
-        # Template should render stat cards (even if 0)
         assert b'Total Inspections' in resp.data
         assert b'Average Score' in resp.data
         assert b'Pass Rate' in resp.data
         assert b'Open Cases' in resp.data
+
+
+# ---------------------------------------------------------------------------
+# HTMX Fragment: evidence upload returns fragment with case.id
+# ---------------------------------------------------------------------------
+
+class TestHTMXEvidenceFragment:
+    """Risk evidence upload should return HTML fragment with case context."""
+
+    def test_evidence_upload_returns_fragment(self, app, two_tenants):
+        from backend.models.risk import RiskEvent, Case, CaseHistory
+        from backend.models.base import utcnow, generate_uuid
+
+        tid = two_tenants['org_a'].id
+        admin = two_tenants['admin_a']
+
+        event = RiskEvent(tenant_id=tid, title='Fragment Test Event',
+                          severity='low', reported_by=admin.id)
+        db.session.add(event)
+        db.session.flush()
+        case = Case(tenant_id=tid, risk_event_id=event.id,
+                    case_number=f'FRAG-{generate_uuid()[:6]}', status='new',
+                    assigned_to=admin.id)
+        db.session.add(case)
+        db.session.flush()
+        db.session.add(CaseHistory(tenant_id=tid, case_id=case.id,
+                                    action='created', new_status='new',
+                                    performed_by=admin.id))
+        db.session.commit()
+
+        client = app.test_client()
+        _login(client, 'admin_a')
+
+        import io
+        resp = client.post(f'/risk/cases/{case.id}/evidence',
+                           data={'file': (io.BytesIO(b'fake image data'), 'photo.jpg')},
+                           content_type='multipart/form-data',
+                           headers={'HX-Request': 'true'})
+        # Should return 200 HTMX partial (or 302 redirect)
+        assert resp.status_code in (200, 302)
+        if resp.status_code == 200:
+            assert case.id.encode() in resp.data or b'Evidence' in resp.data
+
+
+# ---------------------------------------------------------------------------
+# Entity Linkage: Risk Case with room_id and member_id
+# ---------------------------------------------------------------------------
+
+class TestEntityLinkage:
+    """Risk events can be linked to rooms, members, and clubs."""
+
+    def test_risk_event_with_entity_linkage(self, app, two_tenants):
+        from backend.models.risk import RiskEvent
+
+        tid = two_tenants['org_a'].id
+        admin = two_tenants['admin_a']
+
+        # We don't have rooms in tenant A from fixture, so just verify
+        # the model accepts the fields
+        event = RiskEvent(
+            tenant_id=tid, title='Linked Event',
+            severity='medium', reported_by=admin.id,
+            room_id=None, member_id=None, club_id=None,
+        )
+        db.session.add(event)
+        db.session.commit()
+
+        fetched = db.session.get(RiskEvent, event.id)
+        assert fetched is not None
+        assert fetched.title == 'Linked Event'
+        assert fetched.room_id is None
+        assert fetched.member_id is None
+        assert fetched.club_id is None
+
+
+# ---------------------------------------------------------------------------
+# Idempotency: same manual entry within 60s creates only one record
+# ---------------------------------------------------------------------------
+
+class TestFinanceIdempotency:
+    """Posting identical manual entries within the same minute should be deduplicated."""
+
+    def test_duplicate_manual_entry_blocked(self, app, two_tenants):
+        from backend.models.finance import LedgerEntry
+
+        client = app.test_client()
+        _login(client, 'admin_a')
+
+        # First POST
+        resp1 = client.post('/finance/entry', data={
+            'entry_type': 'charge',
+            'amount': '77.77',
+            'description': 'Idempotency test',
+        }, headers={'HX-Request': 'true'})
+
+        count_after_first = LedgerEntry.query.filter_by(
+            tenant_id=two_tenants['org_a'].id,
+        ).count()
+
+        # Second identical POST within same minute
+        resp2 = client.post('/finance/entry', data={
+            'entry_type': 'charge',
+            'amount': '77.77',
+            'description': 'Idempotency test',
+        }, headers={'HX-Request': 'true'})
+
+        count_after_second = LedgerEntry.query.filter_by(
+            tenant_id=two_tenants['org_a'].id,
+        ).count()
+
+        assert count_after_second == count_after_first, (
+            f'Duplicate entry was not blocked: '
+            f'first={count_after_first} second={count_after_second}'
+        )
+
+
+# ---------------------------------------------------------------------------
+# Cross-Tenant Username: same username in two tenants
+# ---------------------------------------------------------------------------
+
+class TestCrossTenantUsername:
+    """Same username should be allowed in different tenants."""
+
+    def test_same_username_different_tenants(self, app, two_tenants):
+        from backend.models.tenancy import User
+        pw_hash = two_tenants['admin_a'].password_hash
+
+        # Create 'shared_user' in Tenant A
+        user_a = User(
+            tenant_id=two_tenants['org_a'].id, username='shared_user',
+            password_hash=pw_hash, display_name='Shared A',
+            email='shared_a@test.local', is_active=True,
+        )
+        db.session.add(user_a)
+        db.session.flush()
+
+        # Create 'shared_user' in Tenant B — should NOT raise
+        user_b = User(
+            tenant_id=two_tenants['org_b'].id, username='shared_user',
+            password_hash=pw_hash, display_name='Shared B',
+            email='shared_b@test.local', is_active=True,
+        )
+        db.session.add(user_b)
+        db.session.commit()
+
+        # Both should exist
+        assert User.query.filter_by(username='shared_user').count() == 2

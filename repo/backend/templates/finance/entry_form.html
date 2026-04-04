@@ -41,6 +41,13 @@
         </div>
 
         <div class="form-group">
+            <label class="form-label">Effective Date</label>
+            <input type="date" name="effective_date" class="form-input"
+                   value="{{ today if today is defined else '' }}">
+            <p class="text-xs text-gray-400 mt-1">Date the transaction actually occurred. Leave blank for today. Entries dated &gt;24h in the past are flagged as backdated.</p>
+        </div>
+
+        <div class="form-group">
             <label class="form-label">Description</label>
             <textarea name="description" rows="3" class="form-input"></textarea>
         </div>

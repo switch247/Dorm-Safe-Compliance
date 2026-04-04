@@ -44,8 +44,30 @@ def get_risk_event(event_id):
     return tenant_query(RiskEvent).filter_by(id=event_id).first()
 
 
-def create_risk_event(title, severity, reported_by, description=None, location=None):
-    """Create a new risk event."""
+def _validate_tenant_fk(model_class, fk_id, field_name):
+    """Validate that a foreign key ID belongs to the current tenant.
+    Raises ValueError if not found or wrong tenant.
+    """
+    if not fk_id:
+        return
+    record = model_class.query.filter_by(id=fk_id, tenant_id=g.tenant_id, is_deleted=False).first()
+    if not record:
+        raise ValueError(f'Invalid {field_name}: entity not found in your organization.')
+
+
+def create_risk_event(title, severity, reported_by, description=None, location=None,
+                      room_id=None, member_id=None, club_id=None):
+    """Create a new risk event with optional entity linkage.
+    Validates that all linked entity IDs belong to the current tenant.
+    Raises ValueError on invalid cross-tenant references.
+    """
+    from backend.models.location import Room
+    from backend.models.club import Member, Club
+
+    _validate_tenant_fk(Room, room_id, 'Room ID')
+    _validate_tenant_fk(Member, member_id, 'Member ID')
+    _validate_tenant_fk(Club, club_id, 'Club ID')
+
     event = RiskEvent(
         tenant_id=g.tenant_id,
         title=title,
@@ -54,6 +76,9 @@ def create_risk_event(title, severity, reported_by, description=None, location=N
         location=location,
         reported_by=reported_by,
         reported_at=utcnow(),
+        room_id=room_id,
+        member_id=member_id,
+        club_id=club_id,
     )
     db.session.add(event)
     db.session.flush()

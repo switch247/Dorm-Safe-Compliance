@@ -21,6 +21,20 @@ logger = get_logger('finance_bp')
 finance_bp = Blueprint('finance', __name__, url_prefix='/finance')
 
 
+def _load_ledger_entry(entry_id, **kwargs):
+    """ABAC resource loader for ledger entries."""
+    entry = get_ledger_entry(entry_id)
+    return {'tenant_id': entry.tenant_id} if entry else None
+
+
+def _load_invoice(invoice_id=None, **kwargs):
+    """ABAC resource loader for invoices."""
+    if invoice_id:
+        inv = get_invoice(invoice_id)
+        return {'tenant_id': inv.tenant_id} if inv else None
+    return None
+
+
 # ---------------------------------------------------------------------------
 # Ledger
 # ---------------------------------------------------------------------------
@@ -75,7 +89,16 @@ def entry_create():
     amount_str = request.form.get('amount', '').strip()
     invoice_number = request.form.get('invoice_number', '').strip() or None
     receipt_method = request.form.get('receipt_method', '').strip() or None
+    effective_date_str = request.form.get('effective_date', '').strip() or None
     description = request.form.get('description', '').strip()
+
+    effective_date = None
+    if effective_date_str:
+        from datetime import datetime
+        try:
+            effective_date = datetime.strptime(effective_date_str, '%Y-%m-%d').date()
+        except ValueError:
+            pass  # Fall through — will default to today
 
     # Resolve invoice_number to invoice_id
     invoice_id = None
@@ -86,9 +109,13 @@ def entry_create():
         else:
             logger.warning(f'[finance][entry_create] invoice_number={invoice_number} not found, proceeding without link')
 
+    ALLOWED_RECEIPT_METHODS = [None, 'cash', 'check', 'internal_transfer']
+
     errors = []
     if entry_type not in ('charge', 'payment', 'refund'):
         errors.append('Entry type must be charge, payment, or refund.')
+    if receipt_method and receipt_method not in ALLOWED_RECEIPT_METHODS:
+        errors.append(f'Receipt method must be one of: cash, check, internal_transfer.')
 
     amount = None
     try:
@@ -115,6 +142,7 @@ def entry_create():
         invoice_number=invoice_number,
         description=description or None,
         receipt_method=receipt_method,
+        effective_date=effective_date,
     )
 
     if error and duplicate:
@@ -146,7 +174,7 @@ def entry_create():
 
 @finance_bp.route('/entry/<entry_id>/reverse', methods=['POST'])
 @login_required
-@requires_permission('finance.ledger.reverse')
+@requires_permission('finance.ledger.reverse', resource_loader=_load_ledger_entry)
 def entry_reverse(entry_id):
     logger.info(f'[finance][entry_reverse] entry_id={entry_id}')
     reason = request.form.get('reason', '').strip()

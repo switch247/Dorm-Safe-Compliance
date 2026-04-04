@@ -8,7 +8,8 @@ from backend.models.system import (
 from backend.models.location import Building, Floor, Room, Bed, Occupancy
 from backend.models.inspection import (
     InspectionTemplate, TemplateItem, TemplateVersion,
-    InspectionCycle, InspectionRecord, InspectionItemResult, RollCallRecord
+    InspectionCycle, InspectionRecord, InspectionItemResult,
+    RollCallReason, RollCallRecord
 )
 from backend.models.remediation import RemediationTask, RemediationHistory
 from backend.models.club import (

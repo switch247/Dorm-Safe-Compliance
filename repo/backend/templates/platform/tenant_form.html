@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}New Organization{% endblock %}
+{% block content %}
+<div class="max-w-2xl">
+    <h1 class="text-2xl font-bold text-gray-900 mb-6">New Organization</h1>
+    <div id="form-errors"></div>
+    <form hx-post="{{ url_for('platform.tenant_create') }}" hx-target="#form-errors" hx-swap="innerHTML"
+          class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-4">
+        <div class="form-group">
+            <label class="form-label">Organization Name</label>
+            <input type="text" name="name" class="form-input" required placeholder="e.g. State University">
+        </div>
+        <div class="form-group">
+            <label class="form-label">Organization Code (slug)</label>
+            <input type="text" name="slug" class="form-input" required placeholder="e.g. state-university" pattern="[a-z0-9\-]+">
+            <p class="text-xs text-gray-400 mt-1">Lowercase letters, numbers, hyphens. Used for login.</p>
+        </div>
+        <div class="flex gap-3 pt-4">
+            <button type="submit" class="px-6 py-2.5 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition">Create</button>
+            <a href="{{ url_for('platform.tenant_list') }}" class="px-6 py-2.5 bg-gray-200 text-gray-700 rounded-lg font-medium hover:bg-gray-300 transition">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

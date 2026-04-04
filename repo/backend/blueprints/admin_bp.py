@@ -26,6 +26,18 @@ logger = get_logger('admin_bp')
 admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
 
 
+def _load_user_resource(user_id, **kwargs):
+    """ABAC resource loader: verify user belongs to current tenant."""
+    user = tenant_query(User).filter_by(id=user_id).first()
+    return {'tenant_id': user.tenant_id, 'department_id': user.department_id} if user else None
+
+
+def _load_role_resource(role_id, **kwargs):
+    """ABAC resource loader: verify role belongs to current tenant."""
+    role = tenant_query(Role).filter_by(id=role_id).first()
+    return {'tenant_id': role.tenant_id} if role else None
+
+
 # ---------------------------------------------------------------------------
 # Users
 # ---------------------------------------------------------------------------
@@ -87,9 +99,9 @@ def user_create():
         pw_errors = validate_password(password)
         errors.extend(pw_errors)
 
-    # Check uniqueness
-    if username and User.query.filter_by(username=username, is_deleted=False).first():
-        errors.append('Username already exists.')
+    # Check uniqueness within tenant
+    if username and tenant_query(User).filter_by(username=username).first():
+        errors.append('Username already exists in this organization.')
 
     if errors:
         return validation_error_response(errors)
@@ -144,7 +156,7 @@ def user_detail(user_id):
 
 @admin_bp.route('/users/<user_id>/update', methods=['POST'])
 @login_required
-@requires_permission('admin.users.update')
+@requires_permission('admin.users.update', resource_loader=_load_user_resource)
 def user_update(user_id):
     logger.info(f'[admin][user_update] user_id={user_id}')
     user = tenant_query(User).filter_by(id=user_id).first()
@@ -186,7 +198,7 @@ def user_update(user_id):
 
 @admin_bp.route('/users/<user_id>/reset-password', methods=['POST'])
 @login_required
-@requires_permission('admin.users.reset_password')
+@requires_permission('admin.users.reset_password', resource_loader=_load_user_resource)
 def user_reset_password(user_id):
     logger.info(f'[admin][reset_password] user_id={user_id}')
     user = tenant_query(User).filter_by(id=user_id).first()
@@ -195,8 +207,11 @@ def user_reset_password(user_id):
         return validation_error_response(['User not found.'])
 
     new_password = request.form.get('new_password', '').strip()
-    if not new_password or len(new_password) < 8:
-        return validation_error_response(['Password must be at least 8 characters.'])
+    if not new_password:
+        return validation_error_response(['Password is required.'])
+    pw_errors = validate_password(new_password)
+    if pw_errors:
+        return validation_error_response(pw_errors)
 
     success, errors = admin_reset_password(g.current_user, user, new_password)
     if not success:
@@ -212,7 +227,7 @@ def user_reset_password(user_id):
 
 @admin_bp.route('/users/<user_id>/unlock', methods=['POST'])
 @login_required
-@requires_permission('admin.users.update')
+@requires_permission('admin.users.update', resource_loader=_load_user_resource)
 def user_unlock(user_id):
     logger.info(f'[admin][unlock] user_id={user_id}')
     user = tenant_query(User).filter_by(id=user_id).first()
@@ -240,7 +255,7 @@ def user_unlock(user_id):
 
 @admin_bp.route('/users/<user_id>', methods=['DELETE'])
 @login_required
-@requires_permission('admin.users.update')
+@requires_permission('admin.users.update', resource_loader=_load_user_resource)
 def user_delete(user_id):
     """Admin-led user deletion (soft-delete)."""
     logger.info(f'[admin][user_delete] user_id={user_id}')
@@ -405,7 +420,7 @@ def role_detail(role_id):
 
 @admin_bp.route('/roles/<role_id>/permissions', methods=['POST'])
 @login_required
-@requires_permission('admin.roles.manage')
+@requires_permission('admin.roles.manage', resource_loader=_load_role_resource)
 def role_permissions_update(role_id):
     logger.info(f'[admin][role_permissions_update] role_id={role_id}')
     role = tenant_query(Role).filter_by(id=role_id).first()
@@ -498,6 +513,49 @@ def permission_simulate_run():
         result=result,
         codename=codename,
     )
+
+
+# ---------------------------------------------------------------------------
+# Roll-Call Reason Management
+# ---------------------------------------------------------------------------
+
+@admin_bp.route('/rollcall-reasons')
+@login_required
+@requires_permission('admin.roles.manage')
+def rollcall_reasons():
+    """List and manage configurable roll-call absence reasons."""
+    from backend.models.inspection import RollCallReason
+    reasons = tenant_query(RollCallReason).order_by(RollCallReason.sort_order).all()
+    logger.info(f'[admin][rollcall_reasons] count={len(reasons)}')
+    return render_template('admin/rollcall_reasons.html', reasons=reasons)
+
+
+@admin_bp.route('/rollcall-reasons', methods=['POST'])
+@login_required
+@requires_permission('admin.roles.manage')
+def rollcall_reason_create():
+    """Create a new roll-call absence reason."""
+    from backend.models.inspection import RollCallReason
+    code = request.form.get('code', '').strip().lower()
+    label = request.form.get('label', '').strip()
+    if not code or not label:
+        return validation_error_response(['Code and label are required.'])
+
+    existing = tenant_query(RollCallReason).filter_by(code=code).first()
+    if existing:
+        return validation_error_response([f'Reason code "{code}" already exists.'])
+
+    reason = RollCallReason(
+        tenant_id=g.tenant_id, code=code, label=label,
+        sort_order=int(request.form.get('sort_order', 0)),
+    )
+    db.session.add(reason)
+    db.session.commit()
+    logger.info(f'[admin][rollcall_reason_create] code={code} label={label}')
+    flash(f'Reason "{label}" created.', 'success')
+    if is_htmx_request():
+        return htmx_redirect(url_for('admin.rollcall_reasons'))
+    return redirect(url_for('admin.rollcall_reasons'))
 
 
 # ---------------------------------------------------------------------------

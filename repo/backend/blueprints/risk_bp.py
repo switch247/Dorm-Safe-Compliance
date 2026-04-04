@@ -52,12 +52,21 @@ def events_list():
 def event_create():
     if request.method == 'GET':
         logger.info('[risk][event_create] mode=GET rendering form')
-        return render_template('risk/event_form.html')
+        from backend.models.location import Room
+        from backend.models.club import Member, Club
+        rooms = tenant_query(Room).filter_by(is_active=True).all()
+        members = tenant_query(Member).all()
+        clubs = tenant_query(Club).filter_by(status='active').all()
+        return render_template('risk/event_form.html',
+                               rooms=rooms, members=members, clubs=clubs)
 
     title = request.form.get('title', '').strip()
     severity = request.form.get('severity', '').strip()
     description = request.form.get('description', '').strip()
     location = request.form.get('location', '').strip()
+    room_id = request.form.get('room_id', '').strip() or None
+    member_id = request.form.get('member_id', '').strip() or None
+    club_id = request.form.get('club_id', '').strip() or None
 
     errors = []
     if not title:
@@ -67,15 +76,22 @@ def event_create():
     if errors:
         return validation_error_response(errors)
 
-    logger.info(f'[risk][event_create] mode=POST title={title} severity={severity}')
+    logger.info(f'[risk][event_create] mode=POST title={title} severity={severity} room={room_id} member={member_id} club={club_id}')
 
-    event = create_risk_event(
-        title=title,
-        severity=severity,
-        reported_by=g.current_user.id,
-        description=description or None,
-        location=location or None,
-    )
+    try:
+        event = create_risk_event(
+            title=title,
+            severity=severity,
+            reported_by=g.current_user.id,
+            description=description or None,
+            location=location or None,
+            room_id=room_id,
+            member_id=member_id,
+            club_id=club_id,
+        )
+    except ValueError as e:
+        logger.warning(f'[risk][event_create] validation failed: {e}')
+        return validation_error_response([str(e)])
 
     logger.info(f'[risk][event_create] created event_id={event.id}')
     flash('Risk event created successfully.', 'success')
@@ -184,9 +200,17 @@ def case_detail(case_id):
     )
 
 
+def _load_case(case_id, **kwargs):
+    """ABAC resource loader: fetch the case for attribute-based permission checks."""
+    case = get_case(case_id)
+    if case:
+        return {'tenant_id': case.tenant_id, 'department_id': getattr(case.assignee, 'department_id', None) if case.assignee else None}
+    return None
+
+
 @risk_bp.route('/cases/<case_id>/transition', methods=['POST'])
 @login_required
-@requires_permission('risk.case.transition')
+@requires_permission('risk.case.transition', resource_loader=_load_case)
 def case_transition(case_id):
     logger.info(f'[risk][case_transition] case_id={case_id}')
     new_status = request.form.get('new_status', '').strip()
@@ -249,9 +273,10 @@ def case_evidence_upload(case_id):
     logger.info(f'[risk][evidence_upload] case_id={case_id} attachment_id={attachment.id}')
 
     if is_htmx_request():
+        case = get_case(case_id)
         evidence = get_case_evidence(case_id)
         logger.info(f'[risk][render] _evidence_panel.html — case_id={case_id} evidence={len(evidence)}')
-        return render_template('risk/_evidence_panel.html', case_id=case_id, evidence=evidence)
+        return render_template('risk/_evidence_panel.html', case=case, evidence=evidence)
 
     flash('Evidence uploaded.', 'success')
     return redirect(url_for('risk.case_detail', case_id=case_id))

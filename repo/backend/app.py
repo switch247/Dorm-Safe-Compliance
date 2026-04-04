@@ -57,6 +57,7 @@ def _register_blueprints(app):
     from backend.blueprints.finance_bp import finance_bp
     from backend.blueprints.import_bp import import_bp
     from backend.blueprints.report_bp import report_bp
+    from backend.blueprints.platform_bp import platform_bp
 
     app.register_blueprint(auth_bp, url_prefix='/auth')
     app.register_blueprint(dashboard_bp, url_prefix='/')
@@ -70,6 +71,7 @@ def _register_blueprints(app):
     app.register_blueprint(finance_bp, url_prefix='/finance')
     app.register_blueprint(import_bp, url_prefix='/import')
     app.register_blueprint(report_bp, url_prefix='/reports')
+    app.register_blueprint(platform_bp, url_prefix='/platform')
 
 
 def _register_error_handlers(app):

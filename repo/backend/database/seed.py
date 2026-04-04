@@ -8,7 +8,8 @@ from backend.models.system import Permission, Role, RolePermission, AuditLog
 from backend.models.location import Building, Floor, Room, Bed, Occupancy
 from backend.models.inspection import (
     InspectionTemplate, TemplateVersion, TemplateItem,
-    InspectionCycle, InspectionRecord, InspectionItemResult, RollCallRecord,
+    InspectionCycle, InspectionRecord, InspectionItemResult,
+    RollCallReason, RollCallRecord,
 )
 from backend.models.remediation import RemediationTask, RemediationHistory
 from backend.models.club import (
@@ -71,6 +72,7 @@ PERMISSIONS = [
     ('admin.audit.view', 'View audit log', 'admin'),
     ('admin.import.manage', 'Manage CSV imports', 'admin'),
     ('admin.sessions.manage', 'Manage user sessions', 'admin'),
+    ('platform.manage', 'Manage tenants and platform settings', 'platform'),
 ]
 
 ROLES = {
@@ -107,6 +109,7 @@ def seed_if_empty():
     rooms = _seed_locations(tenant_id, users)
     templates = _seed_inspection_templates(tenant_id)
     _seed_inspections_and_remediation(tenant_id, users, rooms, templates)
+    _seed_rollcall_reasons(tenant_id)
     _seed_roll_calls(tenant_id, users, rooms)
     clubs = _seed_clubs(tenant_id, users)
     _seed_risk_events_and_cases(tenant_id, users)
@@ -444,6 +447,30 @@ def _seed_inspections_and_remediation(tenant_id, users, rooms, templates):
     db.session.flush()
     logger.info(f'[seed][inspections] Created {record_count} inspection records, '
                 f'{remediation_count} remediation tasks')
+
+
+# ---------------------------------------------------------------------------
+# Roll-call reasons (configurable)
+# ---------------------------------------------------------------------------
+
+def _seed_rollcall_reasons(tenant_id):
+    defaults = [
+        ('class', 'In Class', 1),
+        ('medical', 'Medical', 2),
+        ('leave', 'On Leave', 3),
+        ('sports', 'Sports / Activity', 4),
+        ('family_emergency', 'Family Emergency', 5),
+        ('academic', 'Academic Commitment', 6),
+        ('unexcused', 'Unexcused', 7),
+        ('other', 'Other', 8),
+    ]
+    for code, label, order in defaults:
+        db.session.add(RollCallReason(
+            tenant_id=tenant_id, code=code, label=label,
+            sort_order=order, is_active=True,
+        ))
+    db.session.flush()
+    logger.info(f'[seed][rollcall_reasons] Created {len(defaults)} default absence reasons')
 
 
 # ---------------------------------------------------------------------------

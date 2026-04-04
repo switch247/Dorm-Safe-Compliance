@@ -102,6 +102,20 @@ class InspectionItemResult(TenantModel):
     )
 
 
+class RollCallReason(TenantModel):
+    """Configurable absence reason codes per tenant."""
+    __tablename__ = 'roll_call_reason'
+
+    code = db.Column(db.String(50), nullable=False)
+    label = db.Column(db.String(100), nullable=False)
+    is_active = db.Column(db.Boolean, default=True, nullable=False)
+    sort_order = db.Column(db.Integer, default=0)
+
+    __table_args__ = (
+        db.UniqueConstraint('tenant_id', 'code', name='uq_rollcall_reason_code'),
+    )
+
+
 class RollCallRecord(TenantModel):
     __tablename__ = 'roll_call_record'
 
