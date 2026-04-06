@@ -161,7 +161,3 @@
     Context: Demos and QA.
     My understanding: Provide minimal demo data to exercise all flows.
     Suggested solution: Confirm sample data shapes and numbers.
-
----
-
-If you want, I can (a) trim or prioritize this list for Phase 1, (b) convert each question into an issue/PR checklist, or (c) add example JSON schemas for ambiguous fields. Which would you prefer next?
