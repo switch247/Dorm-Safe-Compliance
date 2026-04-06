@@ -41,11 +41,19 @@ def encrypt(plaintext):
 
 
 def decrypt(ciphertext):
-    """Decrypt base64-encoded ciphertext and return plaintext string."""
+    """Decrypt base64-encoded ciphertext and return plaintext string.
+
+    Safe for legacy data: if the value is not valid Fernet ciphertext
+    (e.g. plaintext from older seeds), returns the raw string unchanged.
+    """
     if not ciphertext:
         return None
-    f = _get_fernet()
-    return f.decrypt(ciphertext.encode('utf-8')).decode('utf-8')
+    try:
+        f = _get_fernet()
+        return f.decrypt(ciphertext.encode('utf-8')).decode('utf-8')
+    except Exception:
+        # Legacy plaintext — return as-is
+        return ciphertext
 
 
 def reset_fernet():

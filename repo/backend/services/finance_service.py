@@ -63,38 +63,62 @@ def post_ledger_entry(
     invoice_id=None, invoice_number=None,
     description=None, reference_key=None,
     receipt_method=None, effective_date=None,
+    idempotency_key=None,
 ):
     """Post a new ledger entry with duplicate detection.
 
-    If a `reference_key` is supplied it is used directly (callers are responsible
-    for uniqueness).  Otherwise one is derived from (invoice_number, amount, type).
+    Idempotency strategy (priority order):
+    1. Client-supplied `idempotency_key` — unique per form submission (preferred)
+    2. Explicit `reference_key` — caller-managed
+    3. Invoice-derived key — (invoice_number + amount + type)
+    4. Fallback — auto-generated UUID (no dedup for manual entries without key)
 
-    Returns (entry, error, duplicate).  If a duplicate is found the third value
-    is the existing entry.
+    Returns (entry, error, duplicate).
     """
-    if not reference_key:
-        if not invoice_number:
-            if invoice_id:
-                inv = tenant_query(InvoiceReference).filter_by(id=invoice_id).first()
-                if inv:
-                    invoice_number = inv.invoice_number
-            if not invoice_number:
-                # Deterministic idempotency key: hash(tenant + amount + type + minute)
-                # Entries with identical amount+type within the same minute are deduped
-                import hashlib
-                now = utcnow()
-                minute_bucket = now.strftime('%Y-%m-%dT%H:%M')
-                raw = f'{g.tenant_id}|{amount:.2f}|{entry_type}|{minute_bucket}'
-                reference_key = f'manual|{hashlib.sha256(raw.encode()).hexdigest()[:24]}'
-            else:
-                reference_key = _build_reference_key(invoice_number, amount, entry_type)
-        else:
-            reference_key = _build_reference_key(invoice_number, amount, entry_type)
+    # Resolve invoice_number for policy checks
+    if not invoice_number and invoice_id:
+        inv = tenant_query(InvoiceReference).filter_by(id=invoice_id).first()
+        if inv:
+            invoice_number = inv.invoice_number
 
-    # 24-hour time-windowed idempotency check (not permanent)
+    # ── TIER 1: Business policy — same invoice/amount/type within 24h is ALWAYS blocked ──
+    # This checks the actual invoice linkage, NOT the reference_key, so it catches
+    # duplicates even when different idempotency keys are used.
+    if invoice_number:
+        cutoff = utcnow() - timedelta(hours=24)
+        inv_for_check = tenant_query(InvoiceReference).filter_by(
+            invoice_number=invoice_number
+        ).first()
+        if inv_for_check:
+            biz_dup = (
+                tenant_query(LedgerEntry)
+                .filter(
+                    LedgerEntry.invoice_id == inv_for_check.id,
+                    LedgerEntry.entry_type == entry_type,
+                    LedgerEntry.amount == amount,
+                    LedgerEntry.posted_at >= cutoff,
+                )
+                .first()
+            )
+            if biz_dup:
+                log_action(g.tenant_id, posted_by, 'ledger.invoice_duplicate_blocked',
+                           'ledger_entry', biz_dup.id,
+                           f'Invoice policy block: {invoice_number} ${amount} {entry_type}')
+                logger.warning(f'[finance][invoice_dup] {invoice_number}/{amount}/{entry_type} exists within 24h')
+                return None, 'Duplicate: same invoice/amount/type already posted within 24 hours.', biz_dup
+
+    # ── TIER 2: Request idempotency — same key = retry (return existing) ──
+    if idempotency_key:
+        reference_key = f'client|{idempotency_key}'
+    elif not reference_key:
+        if invoice_number:
+            reference_key = _build_reference_key(invoice_number, amount, entry_type)
+        else:
+            from backend.models.base import generate_uuid
+            reference_key = f'manual|{generate_uuid()}'
+
     dup = _check_duplicate(reference_key, window_hours=24)
     if dup:
-        # Log the blocked duplicate as an abnormal audit event
         log_action(g.tenant_id, posted_by, 'ledger.duplicate_blocked',
                    'ledger_entry', dup.id,
                    f'Blocked duplicate: ref={reference_key} amount={amount}')

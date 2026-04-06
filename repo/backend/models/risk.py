@@ -69,16 +69,39 @@ class CaseHistory(TenantModel):
 
 
 class EvidenceAttachment(TenantModel):
-    """Metadata only — file stored on local filesystem. Never deleted, only soft-archived."""
+    """Metadata only — file stored on local filesystem. Never deleted, only soft-archived.
+    All metadata fields (file_name, file_path, content_type, sha256_hash) are encrypted
+    at rest. Use the decrypted_* properties to access plaintext values.
+    """
     __tablename__ = 'evidence_attachment'
 
     case_id = db.Column(db.String(36), db.ForeignKey('case.id'), nullable=False)
-    file_name = db.Column(db.String(500), nullable=False)
-    file_path = db.Column(db.String(500), nullable=False)
-    file_size = db.Column(db.Integer, nullable=True)
-    content_type = db.Column(db.String(100), nullable=True)
-    sha256_hash = db.Column(db.String(64), nullable=True)
+    file_name = db.Column(db.Text, nullable=False)        # encrypted
+    file_path = db.Column(db.Text, nullable=False)         # encrypted
+    file_size = db.Column(db.Integer, nullable=True)       # not sensitive
+    content_type = db.Column(db.Text, nullable=True)       # encrypted
+    sha256_hash = db.Column(db.Text, nullable=True)        # encrypted
     uploaded_by = db.Column(db.String(36), db.ForeignKey('user.id'), nullable=False)
     is_archived = db.Column(db.Boolean, default=False, nullable=False)
 
     uploader = db.relationship('User')
+
+    @property
+    def decrypted_file_name(self):
+        from backend.services.encryption_service import decrypt
+        return decrypt(self.file_name) or self.file_name
+
+    @property
+    def decrypted_file_path(self):
+        from backend.services.encryption_service import decrypt
+        return decrypt(self.file_path) or self.file_path
+
+    @property
+    def decrypted_content_type(self):
+        from backend.services.encryption_service import decrypt
+        return decrypt(self.content_type) or self.content_type
+
+    @property
+    def decrypted_sha256(self):
+        from backend.services.encryption_service import decrypt
+        return decrypt(self.sha256_hash) or self.sha256_hash

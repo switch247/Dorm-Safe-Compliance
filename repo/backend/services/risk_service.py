@@ -307,17 +307,15 @@ def upload_evidence(case_id, file, uploaded_by):
     file_path = os.path.join(upload_dir, stored_name)
     file.save(file_path)
 
-    # Encrypt sensitive evidence metadata at rest
-    encrypted_path = encrypt(file_path)
-
+    # Encrypt ALL sensitive evidence metadata at rest — no plaintext leakage
     attachment = EvidenceAttachment(
         tenant_id=g.tenant_id,
         case_id=case_id,
-        file_name=file.filename,
-        file_path=encrypted_path,
+        file_name=encrypt(file.filename),
+        file_path=encrypt(file_path),
         file_size=len(file_data),
-        content_type=file.content_type,
-        sha256_hash=sha256,
+        content_type=encrypt(file.content_type or 'application/octet-stream'),
+        sha256_hash=encrypt(sha256),
         uploaded_by=uploaded_by,
         is_archived=False,
     )

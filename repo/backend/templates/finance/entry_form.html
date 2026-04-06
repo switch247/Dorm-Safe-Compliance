@@ -8,6 +8,7 @@
 
     <form hx-post="{{ url_for('finance.entry_create') }}" hx-target="#form-errors" hx-swap="innerHTML"
           class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-4">
+        <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
 
         <div class="grid grid-cols-2 gap-4">
             <div class="form-group">

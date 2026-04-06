@@ -66,6 +66,7 @@ def _get_migrations():
         (5, _migration_005_rollcall_reasons_table),
         (6, _migration_006_finance_dedup_hash),
         (7, _migration_007_finance_effective_date),
+        (8, _migration_008_encrypt_legacy_evidence),
     ]
 
 
@@ -168,6 +169,33 @@ def _migration_007_finance_effective_date():
     _add_column_if_missing('ledger_entry', 'effective_date', 'DATE')
     db.session.commit()
     logger.info('[migrations][007] Added ledger_entry.effective_date')
+
+
+def _migration_008_encrypt_legacy_evidence():
+    """Encrypt any plaintext evidence metadata rows left by older seeds."""
+    from backend.services.encryption_service import encrypt, decrypt
+    rows = db.session.execute(db.text(
+        "SELECT id, file_name, file_path, content_type, sha256_hash "
+        "FROM evidence_attachment"
+    )).fetchall()
+    migrated = 0
+    for row in rows:
+        rid, fn, fp, ct, sh = row
+        # Check if already encrypted (Fernet tokens start with 'gAAAAA')
+        if fn and not fn.startswith('gAAAAA'):
+            db.session.execute(db.text(
+                "UPDATE evidence_attachment SET "
+                "file_name = :fn, file_path = :fp, content_type = :ct, sha256_hash = :sh "
+                "WHERE id = :id"
+            ), {
+                'fn': encrypt(fn), 'fp': encrypt(fp),
+                'ct': encrypt(ct) if ct else ct,
+                'sh': encrypt(sh) if sh else sh,
+                'id': rid,
+            })
+            migrated += 1
+    db.session.commit()
+    logger.info(f'[migrations][008] Encrypted {migrated} legacy evidence rows')
 
 
 # ---------------------------------------------------------------------------

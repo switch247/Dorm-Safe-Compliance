@@ -658,15 +658,19 @@ def _seed_risk_events_and_cases(tenant_id, users):
                 performed_by=performer.id,
             ))
 
-        # Add evidence metadata for high/critical cases
+        # Add evidence metadata for high/critical cases (encrypted at rest)
         if severity in ('high', 'critical'):
+            from backend.services.encryption_service import encrypt
+            raw_name = f'photo_{case.case_number.lower()}.jpg'
+            raw_path = f'/data/attachments/{case.case_number.lower()}_photo.jpg'
+            raw_hash = generate_uuid().replace('-', '') + generate_uuid().replace('-', '')
             db.session.add(EvidenceAttachment(
                 tenant_id=tenant_id, case_id=case.id,
-                file_name=f'photo_{case.case_number.lower()}.jpg',
-                file_path=f'/data/attachments/{case.case_number.lower()}_photo.jpg',
+                file_name=encrypt(raw_name),
+                file_path=encrypt(raw_path),
                 file_size=random.randint(50000, 2000000),
-                content_type='image/jpeg',
-                sha256_hash=generate_uuid().replace('-', '') + generate_uuid().replace('-', ''),
+                content_type=encrypt('image/jpeg'),
+                sha256_hash=encrypt(raw_hash),
                 uploaded_by=analyst.id,
             ))
 

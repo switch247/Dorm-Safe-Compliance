@@ -120,6 +120,13 @@ def submit(floor_id):
         flash('No occupants found for this floor.', 'warning')
         return redirect(url_for('rollcall.conduct', floor_id=floor_id))
 
+    # Build the set of valid reason codes for this tenant
+    db_reasons = tenant_query(RollCallReason).filter_by(is_active=True).all()
+    if db_reasons:
+        valid_codes = {r.code for r in db_reasons}
+    else:
+        valid_codes = {'class', 'medical', 'leave', 'sports', 'unexcused', 'other'}
+
     records_created = 0
     for user_id in user_ids:
         status = form.get(f'status_{user_id}', 'present')
@@ -132,6 +139,13 @@ def submit(floor_id):
         if status == 'present':
             reason_code = None
             reason_note = None
+        elif reason_code and reason_code not in valid_codes:
+            logger.warning(f'[rollcall][submit] Rejected Validation: reason_code={reason_code} '
+                           f'not in tenant taxonomy for user={user_id}')
+            log_action(tenant_id, conductor_id, 'rollcall.reason_rejected',
+                       'roll_call_record', None,
+                       f'Invalid reason_code "{reason_code}" rejected for user {user_id}')
+            reason_code = None
 
         record = RollCallRecord(
             tenant_id=tenant_id,

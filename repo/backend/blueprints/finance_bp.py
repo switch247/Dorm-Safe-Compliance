@@ -81,15 +81,18 @@ def ledger():
 @requires_permission('finance.ledger.post')
 def entry_create():
     if request.method == 'GET':
+        import uuid
         invoices = list_invoices(per_page=100).items
         logger.info(f'[finance][entry_create] mode=GET invoices_available={len(invoices)}')
-        return render_template('finance/entry_form.html', invoices=invoices)
+        return render_template('finance/entry_form.html', invoices=invoices,
+                               idempotency_key=str(uuid.uuid4()))
 
     entry_type = request.form.get('entry_type', '').strip()
     amount_str = request.form.get('amount', '').strip()
     invoice_number = request.form.get('invoice_number', '').strip() or None
     receipt_method = request.form.get('receipt_method', '').strip() or None
     effective_date_str = request.form.get('effective_date', '').strip() or None
+    idempotency_key = request.form.get('idempotency_key', '').strip() or None
     description = request.form.get('description', '').strip()
 
     effective_date = None
@@ -143,6 +146,7 @@ def entry_create():
         description=description or None,
         receipt_method=receipt_method,
         effective_date=effective_date,
+        idempotency_key=idempotency_key,
     )
 
     if error and duplicate:

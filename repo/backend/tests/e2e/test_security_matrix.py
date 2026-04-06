@@ -452,30 +452,35 @@ class TestEntityLinkage:
 # ---------------------------------------------------------------------------
 
 class TestFinanceIdempotency:
-    """Posting identical manual entries within the same minute should be deduplicated."""
+    """Same idempotency_key blocks duplicate; different keys allow both."""
 
     def test_duplicate_manual_entry_blocked(self, app, two_tenants):
         from backend.models.finance import LedgerEntry
+        import uuid
 
         client = app.test_client()
         _login(client, 'admin_a')
 
-        # First POST
+        same_key = str(uuid.uuid4())
+
+        # First POST with idempotency_key
         resp1 = client.post('/finance/entry', data={
             'entry_type': 'charge',
             'amount': '77.77',
             'description': 'Idempotency test',
+            'idempotency_key': same_key,
         }, headers={'HX-Request': 'true'})
 
         count_after_first = LedgerEntry.query.filter_by(
             tenant_id=two_tenants['org_a'].id,
         ).count()
 
-        # Second identical POST within same minute
+        # Second POST with SAME idempotency_key
         resp2 = client.post('/finance/entry', data={
             'entry_type': 'charge',
             'amount': '77.77',
             'description': 'Idempotency test',
+            'idempotency_key': same_key,
         }, headers={'HX-Request': 'true'})
 
         count_after_second = LedgerEntry.query.filter_by(

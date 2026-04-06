@@ -16,10 +16,10 @@
     <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200">
         <div class="flex items-center gap-3">
             <div class="w-8 h-8 bg-gray-200 rounded flex items-center justify-center text-xs text-gray-500">
-                {{ attachment.file_name.split('.')[-1]|upper if '.' in attachment.file_name else 'FILE' }}
+                {{ attachment.decrypted_file_name.split('.')[-1]|upper if '.' in attachment.decrypted_file_name else 'FILE' }}
             </div>
             <div>
-                <div class="text-sm font-medium text-gray-900">{{ attachment.file_name }}</div>
+                <div class="text-sm font-medium text-gray-900">{{ attachment.decrypted_file_name }}</div>
                 <div class="text-xs text-gray-400">
                     {{ attachment.uploader.display_name if attachment.uploader else '' }} — {{ attachment.created_at.strftime('%Y-%m-%d %H:%M') }}
                     {% if attachment.file_size %} — {{ (attachment.file_size / 1024)|round(1) }} KB{% endif %}

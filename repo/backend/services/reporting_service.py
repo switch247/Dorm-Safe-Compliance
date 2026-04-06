@@ -458,9 +458,9 @@ def generate_case_export_zip(tenant_id, password=None):
         w.writerow(['case_id', 'file_name', 'file_path', 'file_size',
                      'content_type', 'sha256', 'uploaded_by', 'is_archived'])
         for e in evidence:
-            w.writerow([e.case_id, e.file_name, e.file_path,
-                        e.file_size or '', e.content_type or '',
-                        e.sha256_hash or '',
+            w.writerow([e.case_id, e.decrypted_file_name, e.decrypted_file_path,
+                        e.file_size or '', e.decrypted_content_type or '',
+                        e.decrypted_sha256 or '',
                         e.uploader.display_name if e.uploader else '',
                         e.is_archived])
         zf.writestr('evidence_manifest.csv', ev_csv.getvalue())

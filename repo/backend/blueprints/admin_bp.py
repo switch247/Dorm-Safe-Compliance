@@ -306,28 +306,36 @@ def user_sessions(user_id):
 @requires_permission('admin.sessions.manage')
 def session_revoke(session_id):
     logger.info(f'[admin][session_revoke] session_id={session_id}')
-    session = UserSession.query.filter_by(id=session_id, is_active=True).first()
-    if not session:
-        return validation_error_response(['Session not found or already revoked.'])
 
-    # Verify the session belongs to a user in our tenant
-    user = tenant_query(User).filter_by(id=session.user_id).first()
-    if not user:
-        return validation_error_response(['Session does not belong to a tenant user.'])
-
-    revoke_session(session_id, session.user_id)
-
-    log_action(
-        g.tenant_id, g.current_user.id, 'admin.session_revoked',
-        'user_session', session_id,
-        f'Revoked session for user: {user.username}',
+    # Single tenant-scoped query: join Session→User, filter by tenant_id.
+    # Returns generic 404 regardless of whether session exists in another tenant.
+    session = (
+        db.session.query(UserSession)
+        .join(User, UserSession.user_id == User.id)
+        .filter(
+            UserSession.id == session_id,
+            UserSession.is_active == True,
+            User.tenant_id == g.tenant_id,
+            User.is_deleted == False,
+        )
+        .first()
     )
+    # Indistinguishable response: same message + redirect for all outcomes
+    # (not found, wrong tenant, already revoked, or success)
+    if session:
+        user = db.session.get(User, session.user_id)
+        revoke_session(session_id, session.user_id)
+        log_action(g.tenant_id, g.current_user.id, 'admin.session_revoked',
+                   'user_session', session_id,
+                   f'Revoked session for user: {user.username}')
+        logger.info(f'[admin][session_revoke] revoked session_id={session_id}')
+    else:
+        logger.info(f'[admin][session_revoke] session_id={session_id} not found or not in tenant')
 
-    logger.info(f'[admin][session_revoke] revoked session_id={session_id} for user={user.username}')
-    flash('Session revoked.', 'success')
+    flash('Session processed.', 'success')
     if is_htmx_request():
-        return htmx_redirect(url_for('admin.user_sessions', user_id=user.id))
-    return redirect(url_for('admin.user_sessions', user_id=user.id))
+        return htmx_redirect(url_for('admin.users_list'))
+    return redirect(url_for('admin.users_list'))
 
 
 # ---------------------------------------------------------------------------
