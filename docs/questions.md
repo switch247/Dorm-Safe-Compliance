@@ -151,13 +151,7 @@
     My understanding: 4-week moving average required; password-protected ZIP optional.
     Suggested solution: Confirm required reports and export security features.
 
-**Miscellaneous & Deliverables**
-29) Question: ASSUMPTIONS.md coverage — which unresolved items must be recorded there vs decided now?
-    Context: Traceability and acceptance.
-    My understanding: All security and operational decisions should be explicit in ASSUMPTIONS.md.
-    Suggested solution: Define checklist of items that must be captured in ASSUMPTIONS.md.
-
-30) Question: Demo data & seed scripts — required sample tenants, roles, and volume (small dataset)?
+29) Question: Demo data & seed scripts — required sample tenants, roles, and volume (small dataset)?
     Context: Demos and QA.
     My understanding: Provide minimal demo data to exercise all flows.
     Suggested solution: Confirm sample data shapes and numbers.
