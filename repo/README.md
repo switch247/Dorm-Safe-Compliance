@@ -35,6 +35,19 @@ Access the application at **http://localhost:5000**
 - **Security**: RBAC + ABAC with permission simulation
 - **Storage**: SQLite (data) + local filesystem (attachments)
 
+## Verifying the Running System
+
+After `docker-compose up --build`, confirm the application is working:
+
+1. **Login check** — Open `http://localhost:5000`. The login page should render with org code, username, and password fields.
+2. **Authentication** — Enter org code `demo-university`, username `admin`, password `Admin@12345678`. You should be redirected to the dashboard.
+3. **Dashboard** — The dashboard should display navigation links and summary statistics (inspections, open cases).
+4. **Finance ledger** — Navigate to Finance → Ledger. The ledger page should render with an empty or seeded entry list.
+5. **Risk events** — Navigate to Risk → Events. The events list should render (empty or seeded).
+6. **RBAC check** — Log out, log in as `user1` / `Admin@12345678`. Accessing `/admin/users` should return a 403 Forbidden page.
+
+All six steps passing confirms the system is operational.
+
 ## Running Tests
 
 ```bash
