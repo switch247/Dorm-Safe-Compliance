@@ -15,8 +15,9 @@ logger = get_logger('dashboard')
 
 dashboard_bp = Blueprint('dashboard', __name__)
 
-
+# Support both / and /dashboard/ for dashboard index
 @dashboard_bp.route('/')
+@dashboard_bp.route('/dashboard/')
 @login_required
 def index():
     logger.info(f'[dashboard][load] user={g.current_user.display_name} tenant={g.tenant_id}')

@@ -1,3 +1,4 @@
+
 """Import blueprint: CSV upload, preview, commit, history, CSV export."""
 import csv
 import io
@@ -12,7 +13,23 @@ from backend.utils.htmx import is_htmx_request, htmx_redirect, validation_error_
 from backend.logging import get_logger
 
 logger = get_logger('import_bp')
-import_bp = Blueprint('import_data', __name__)
+import_bp = Blueprint('import', __name__)
+
+# ---------------------------------------------------------------------------
+# Upload page
+# ---------------------------------------------------------------------------
+
+
+# /import and /import/upload both render the upload page
+@import_bp.route('/', strict_slashes=False)
+@import_bp.route('/upload', strict_slashes=False)
+@login_required
+@requires_permission('admin.import.manage')
+def import_upload_page():
+    logger.info('[import][upload] loading upload page (alias)')
+    entity_types = list(import_service.EXPECTED_HEADERS.keys())
+    logger.info(f'[import][render] upload.html — entity_types={entity_types}')
+    return render_template('import/upload.html', entity_types=entity_types)
 
 
 # ---------------------------------------------------------------------------

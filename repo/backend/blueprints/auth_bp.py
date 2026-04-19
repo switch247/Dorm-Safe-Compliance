@@ -23,7 +23,9 @@ def login():
         if g.get('current_user'):
             return redirect(url_for('dashboard.index'))
         logger.info('[auth][render] login.html — unauthenticated user')
-        return render_template('auth/login.html')
+        # Pass through errors if present in query args (for redirect with error)
+        errors = request.args.getlist('error')
+        return render_template('auth/login.html', errors=errors if errors else None)
 
     org_code = request.form.get('org_code', '').strip()
     username = request.form.get('username', '').strip()
@@ -31,7 +33,10 @@ def login():
     logger.info(f'[auth][login] attempt for org={org_code} username={username}')
 
     if not org_code or not username or not password:
-        return validation_error_response(['Organization code, username, and password are required.'])
+        error_list = ['Organization code, username, and password are required.']
+        if is_htmx_request():
+            return validation_error_response(error_list)
+        return render_template('auth/login.html', errors=error_list), 422
 
     user, session, error = authenticate(
         username, password,
@@ -42,7 +47,9 @@ def login():
 
     if error:
         logger.warning(f'[auth][login] failed for username={username}: {error}')
-        return validation_error_response([error])
+        if is_htmx_request():
+            return validation_error_response([error])
+        return render_template('auth/login.html', errors=[error]), 422
 
     logger.info(f'[auth][login] success user_id={user.id} username={username} pending_2fa={session.pending_2fa}')
 

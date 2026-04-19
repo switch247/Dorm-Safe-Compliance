@@ -21,7 +21,8 @@ club_bp = Blueprint('club', __name__)
 # List clubs
 # ---------------------------------------------------------------------------
 
-@club_bp.route('/')
+@club_bp.route('/', strict_slashes=False)
+@club_bp.route('', strict_slashes=False)
 @login_required
 @requires_permission('club.view')
 def list():

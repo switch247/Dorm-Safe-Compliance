@@ -1,4 +1,4 @@
-"""Finance service: Ledger posting, duplicate detection, reversals, invoice management."""
+## Finance service: Ledger posting, duplicate detection, reversals, invoice management.
 import hashlib
 from datetime import timedelta
 
@@ -20,29 +20,24 @@ logger = get_logger('finance')
 # ---------------------------------------------------------------------------
 
 def _build_reference_key(invoice_number, amount, entry_type):
-    """Build a canonical reference key for duplicate detection.
-
-    Unique key = tenant_id + invoice_number + amount + type  (within 24 h).
-    The tenant_id scope is enforced by the DB unique constraint on
-    (tenant_id, reference_key).
-    """
+    # Build a canonical reference key for duplicate detection.
+    # Unique key = tenant_id + invoice_number + amount + type  (within 24 h).
+    # The tenant_id scope is enforced by the DB unique constraint on (tenant_id, reference_key).
     return f'{invoice_number}|{amount:.2f}|{entry_type}'
 
 
 def _compute_dedup_hash(tenant_id, reference_key, amount):
-    """Build a deterministic dedup hash from tenant + reference_key + amount.
-
-    Uses a calendar-day bucket for DB-level atomic uniqueness. Cross-day
-    boundary duplicates (e.g. 23:59 → 00:01) are caught by the additional
-    _check_duplicate() time-window query that runs before insertion.
-    """
+    # Build a deterministic dedup hash from tenant + reference_key + amount.
+    # Uses a calendar-day bucket for DB-level atomic uniqueness. Cross-day
+    # boundary duplicates (e.g. 23:59 → 00:01) are caught by the additional
+    # _check_duplicate() time-window query that runs before insertion.
     day_bucket = utcnow().strftime('%Y-%m-%d')
     raw = f'{tenant_id}|{reference_key}|{float(amount):.2f}|{day_bucket}'
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
 def _check_duplicate(reference_key, window_hours=24):
-    """Return an existing entry if a duplicate reference_key exists within the window."""
+    # Return an existing entry if a duplicate reference_key exists within the window.
     cutoff = utcnow() - timedelta(hours=window_hours)
     return (
         tenant_query(LedgerEntry)
@@ -65,21 +60,23 @@ def post_ledger_entry(
     receipt_method=None, effective_date=None,
     idempotency_key=None,
 ):
-    """Post a new ledger entry with duplicate detection.
+    # Post a new ledger entry with duplicate detection.
+    # Idempotency strategy (priority order):
+    # 1. Client-supplied `idempotency_key` — unique per form submission (preferred)
+    # 2. Explicit `reference_key` — caller-managed
+    # 3. Invoice-derived key — (invoice_number + amount + type)
+    # 4. Fallback — auto-generated UUID (no dedup for manual entries without key)
+    # Returns (entry, error, duplicate).
 
-    Idempotency strategy (priority order):
-    1. Client-supplied `idempotency_key` — unique per form submission (preferred)
-    2. Explicit `reference_key` — caller-managed
-    3. Invoice-derived key — (invoice_number + amount + type)
-    4. Fallback — auto-generated UUID (no dedup for manual entries without key)
-
-    Returns (entry, error, duplicate).
-    """
-    # Resolve invoice_number for policy checks
+    # Ensure both invoice_number and invoice_id are resolved for policy checks and entry creation
     if not invoice_number and invoice_id:
         inv = tenant_query(InvoiceReference).filter_by(id=invoice_id).first()
         if inv:
             invoice_number = inv.invoice_number
+    elif not invoice_id and invoice_number:
+        inv = tenant_query(InvoiceReference).filter_by(invoice_number=invoice_number).first()
+        if inv:
+            invoice_id = inv.id
 
     # ── TIER 1: Business policy — same invoice/amount/type within 24h is ALWAYS blocked ──
     # This checks the actual invoice linkage, NOT the reference_key, so it catches
@@ -195,7 +192,7 @@ def post_ledger_entry(
 # ---------------------------------------------------------------------------
 
 def reverse_entry(original_entry_id, reversed_by, reason=None):
-    """Create a reversal entry linked to the original. Originals are never modified."""
+    # Create a reversal entry linked to the original. Originals are never modified.
     original = tenant_query(LedgerEntry).filter_by(id=original_entry_id).first()
     if not original:
         return None, 'Original entry not found.'
@@ -249,7 +246,7 @@ def reverse_entry(original_entry_id, reversed_by, reason=None):
 
 def list_ledger_entries(page=1, per_page=25, entry_type=None, invoice_id=None,
                         search=None):
-    """List ledger entries with filters."""
+    # List ledger entries with filters.
     query = tenant_query(LedgerEntry).order_by(LedgerEntry.posted_at.desc())
 
     if entry_type:
@@ -268,15 +265,13 @@ def list_ledger_entries(page=1, per_page=25, entry_type=None, invoice_id=None,
 
 
 def get_ledger_entry(entry_id):
-    """Get a single ledger entry."""
+    # Get a single ledger entry.
     return tenant_query(LedgerEntry).filter_by(id=entry_id).first()
 
 
 def validate_totals(invoice_id):
-    """Validate that ledger entries for an invoice balance correctly.
-
-    Returns (charges_total, payments_total, balance, is_balanced).
-    """
+    # Validate that ledger entries for an invoice balance correctly.
+    # Returns (charges_total, payments_total, balance, is_balanced).
     entries = (
         tenant_query(LedgerEntry)
         .filter_by(invoice_id=invoice_id)
@@ -303,7 +298,7 @@ def validate_totals(invoice_id):
 # ---------------------------------------------------------------------------
 
 def list_invoices(page=1, per_page=25, status=None, search=None):
-    """List invoices with filters."""
+    # List invoices with filters.
     query = tenant_query(InvoiceReference).order_by(
         InvoiceReference.issued_date.desc()
     )
@@ -322,18 +317,18 @@ def list_invoices(page=1, per_page=25, status=None, search=None):
 
 
 def get_invoice(invoice_id):
-    """Get a single invoice."""
+    # Get a single invoice.
     return tenant_query(InvoiceReference).filter_by(id=invoice_id).first()
 
 
 def get_invoice_by_number(invoice_number):
-    """Get an invoice by its number within the current tenant."""
+    # Get an invoice by its number within the current tenant.
     return tenant_query(InvoiceReference).filter_by(invoice_number=invoice_number).first()
 
 
 def create_invoice(invoice_number, amount, issued_date, created_by,
                    description=None, due_date=None, currency='USD'):
-    """Create a new invoice reference."""
+    # Create a new invoice reference.
     # Check uniqueness within tenant
     existing = (
         tenant_query(InvoiceReference)
@@ -357,9 +352,12 @@ def create_invoice(invoice_number, amount, issued_date, created_by,
     db.session.flush()
 
     log_action(
-        g.tenant_id, created_by, 'invoice.created',
-        'invoice_reference', invoice.id,
-        f'Invoice #{invoice_number} ${amount:.2f}',
+        g.tenant_id,
+        created_by,
+        'invoice.created',
+        'invoice_reference',
+        invoice.id,
+        f'Invoice #{invoice_number} ${amount:.2f}'
     )
     logger.info(f'[finance][invoice] Created invoice {invoice_number}')
     db.session.commit()

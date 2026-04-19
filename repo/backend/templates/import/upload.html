@@ -5,7 +5,7 @@
     <h1 class="text-2xl font-bold text-gray-900 mb-6">CSV Import</h1>
 
     <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
-        <form hx-post="{{ url_for('import_data.preview') }}" hx-target="#preview-area" hx-swap="innerHTML"
+          <form hx-post="{{ url_for('import.preview') }}" hx-target="#preview-area" hx-swap="innerHTML"
               hx-encoding="multipart/form-data" hx-indicator="#upload-spinner">
 
             <div class="grid grid-cols-2 gap-4 mb-4">

@@ -1,5 +1,7 @@
 # DormSafe Compliance Suite
 
+**Project Type: Fullstack Web Application** — Flask + SQLAlchemy backend with Jinja2 + HTMX server-rendered frontend.
+
 A production-grade, offline-first dormitory compliance system for housing inspections, organization governance, risk management, and financial logging.
 
 ## Quick Start (Docker)
@@ -9,44 +11,6 @@ docker-compose up --build
 ```
 
 Access the application at **http://localhost:5000**
-
-## Local Development (No Docker)
-
-> `entrypoint.py` is the **production/Docker wrapper** — it generates encryption keys, runs migrations, seeds demo data, then starts gunicorn. For local development, use the steps below instead.
-
-**First-time setup:**
-```bash
-python -m venv venv
-source venv/bin/activate   # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-```
-
-**Initialize the database (run once):**
-```bash
-python -c "
-from backend.app import create_app
-from backend.extensions import db
-from backend.database.migrations import run_migrations
-from backend.database.seed import seed_if_empty
-app = create_app()
-with app.app_context():
-    run_migrations()
-    seed_if_empty()
-print('Database ready.')
-"
-```
-
-**Start the server:**
-```bash
-flask --app backend.wsgi:app run --debug --port 5000
-```
-
-Access at **http://localhost:5000**
-
-**Run tests locally:**
-```bash
-./run_tests.sh --local
-```
 
 ## Default Credentials
 
@@ -73,14 +37,8 @@ Access at **http://localhost:5000**
 
 ## Running Tests
 
-Docker:
 ```bash
 ./run_tests.sh
-```
-
-Local (no Docker):
-```bash
-./run_tests.sh --local
 ```
 
 ## Port Mapping

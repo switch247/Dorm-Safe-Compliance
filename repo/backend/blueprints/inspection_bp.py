@@ -29,7 +29,9 @@ inspection_bp = Blueprint('inspection', __name__, url_prefix='/inspection')
 # Template routes
 # ---------------------------------------------------------------------------
 
+@inspection_bp.route('/')
 @inspection_bp.route('/templates')
+@inspection_bp.route('/templates/')
 @login_required
 @requires_permission('inspection.template.view')
 def templates_list():

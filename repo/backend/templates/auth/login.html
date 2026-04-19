@@ -7,7 +7,17 @@
         <p class="text-gray-500 mt-2">Compliance Suite</p>
     </div>
 
-    <div id="login-errors"></div>
+    <div id="login-errors">
+        {% if errors %}
+            <div class="validation-errors" id="validation-errors">
+                <ul class="error-list">
+                    {% for error in errors %}
+                        <li>{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+    </div>
 
     <form hx-post="{{ url_for('auth.login') }}" hx-target="#login-errors" hx-swap="innerHTML">
         <div class="mb-4">

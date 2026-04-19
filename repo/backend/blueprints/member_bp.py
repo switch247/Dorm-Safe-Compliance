@@ -22,7 +22,8 @@ member_bp = Blueprint('member', __name__)
 # List members
 # ---------------------------------------------------------------------------
 
-@member_bp.route('/')
+@member_bp.route('/', strict_slashes=False)
+@member_bp.route('', strict_slashes=False)
 @login_required
 @requires_permission('club.member.view')
 def list():

@@ -26,6 +26,6 @@ instance/
 dmypy.json
 .pyre/
 
-.tmp/
+session/
 
 /repo/data/
