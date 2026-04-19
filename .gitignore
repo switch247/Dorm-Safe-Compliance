@@ -25,7 +25,8 @@ instance/
 .dmypy.json
 dmypy.json
 .pyre/
-
+.csv*
+.log*
 session/
 
 /repo/data/
